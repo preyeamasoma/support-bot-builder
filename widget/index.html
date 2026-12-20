@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Host Site Widget Isolation Test</title>
+    <style>
+      /* Deliberately aggressive host styles to verify Shadow DOM encapsulation */
+      * {
+        font-family: "Comic Sans MS", cursive !important;
+        color: #991b1b !important;
+      }
+      body {
+        margin: 0;
+        padding: 40px;
+        background: #fef3c7;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Hearth &amp; Crumb Bakery — Host Website Demo</h1>
+    <p>This page has aggressive global CSS rules. The chat widget inside the Shadow DOM should ignore them completely.</p>
+    <script src="http://localhost:4000/widget.js" data-bot-id="hearth-crumb-bakery"></script>
+  </body>
+</html>

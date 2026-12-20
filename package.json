@@ -1,0 +1,17 @@
+{
+  "name": "support-bot-builder",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AI-powered embeddable customer support chat widget and business dashboard",
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix widget install && npm --prefix client install",
+    "seed": "npm --prefix server run seed",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "dev:widget": "npm --prefix widget run build -- --watch",
+    "build:widget": "npm --prefix widget run build",
+    "build:client": "npm --prefix client run build",
+    "build": "npm run build:widget && npm run build:client",
+    "start": "npm --prefix server start"
+  }
+}
