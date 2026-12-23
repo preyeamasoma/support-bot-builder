@@ -8,7 +8,7 @@
     "start": "node index.js",
     "dev": "node --watch index.js",
     "seed": "node db/seed.js",
-    "test": "node --import ./test/helpers/setup.mjs --test test/setup.test.mjs"
+    "test": "node --import ./test/helpers/setup.mjs --test test/setup.test.mjs test/auth.test.mjs test/tenant-isolation.test.mjs test/chat.test.mjs test/chat-limits.test.mjs test/chat-rate-limit.test.mjs test/chat-bot-rate-limit.test.mjs test/import-url.test.mjs test/config.test.mjs test/prompt-builder.test.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.52.0",
