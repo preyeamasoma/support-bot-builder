@@ -49,8 +49,9 @@ export const config = {
   databasePath,
   aiProvider: (process.env.AI_PROVIDER || 'openai').toLowerCase(),
   anthropicApiKey: process.env.ANTHROPIC_API_KEY || '',
-  anthropicModel: process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-20250514',
+  anthropicModel: process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5',
   openaiApiKey: process.env.OPENAI_API_KEY || '',
+  // Check OpenAI's docs for the current model name before changing this default.
   openaiModel: process.env.OPENAI_MODEL || 'gpt-4o-mini',
   clientOrigins,
   publicServerUrl: (process.env.PUBLIC_SERVER_URL || `http://localhost:${Number(process.env.PORT) || 4000}`).replace(/\/$/, ''),
