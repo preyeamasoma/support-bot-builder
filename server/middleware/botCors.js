@@ -33,17 +33,16 @@ function normalizeOriginMatch(requestOrigin, allowedEntry) {
 
 /**
  * Per-bot CORS middleware.
- * Checks Origin against the bot's configured `allowed_domains` plus the
- * dashboard's own `CLIENT_ORIGIN` (so the embedded live preview always works).
+ * Checks Origin (or Referer when Origin is absent) against the bot's configured
+ * `allowed_domains` plus the dashboard's own `CLIENT_ORIGIN` (so the embedded
+ * live preview always works). This is a browser-side deterrent only: Origin can
+ * be spoofed by non-browser clients, so daily caps and rate limits are the real
+ * abuse protection. Requests with no Origin/Referer are rejected whenever the
+ * bot has allowed domains configured.
  */
 export function botCorsMiddleware(req, res, next) {
   const { botId } = req.params;
   const origin = req.headers.origin;
-
-  // Non-browser clients (curl, healthchecks, server-to-server) have no Origin header
-  if (!origin) {
-    return next();
-  }
 
   if (!botId) {
     return res.status(400).json({ error: 'Bot ID is required.' });
@@ -56,23 +55,48 @@ export function botCorsMiddleware(req, res, next) {
   }
 
   const botDomains = safeJsonParse(bot.allowed_domains, []);
-  const allowedList = [...new Set([...config.clientOrigins, ...botDomains])];
+  const hasConfiguredBotDomains = botDomains.length > 0;
 
-  const isAllowed = allowedList.some((entry) => normalizeOriginMatch(origin, entry));
+  // Fall back to the Referer's origin when a browser request has no Origin.
+  let requestOrigin = origin;
+  const referer = req.headers.referer;
+  if (!requestOrigin && referer) {
+    try {
+      requestOrigin = new URL(referer).origin;
+    } catch {
+      requestOrigin = '';
+    }
+  }
+
+  // Non-browser clients without Origin/Referer are only allowed when the bot
+  // has no allowed domains configured.
+  if (!requestOrigin) {
+    if (hasConfiguredBotDomains) {
+      return res.status(403).json({
+        error: 'Origin or Referer header is required for this bot.',
+      });
+    }
+    return next();
+  }
+
+  const allowedList = [...new Set([...config.clientOrigins, ...botDomains])];
+  const isAllowed = allowedList.some((entry) => normalizeOriginMatch(requestOrigin, entry));
 
   if (!isAllowed) {
     if (req.method === 'OPTIONS') {
       return res.status(403).end();
     }
     return res.status(403).json({
-      error: `Origin "${origin}" is not in this bot's allowed domains list.`,
+      error: `Origin "${requestOrigin}" is not in this bot's allowed domains list.`,
     });
   }
 
-  res.setHeader('Access-Control-Allow-Origin', origin);
-  res.setHeader('Vary', 'Origin');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  if (origin) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  }
 
   if (req.method === 'OPTIONS') {
     return res.status(204).end();

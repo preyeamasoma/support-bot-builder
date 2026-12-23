@@ -4,11 +4,13 @@ import { getDb, serializeBot } from '../db/index.js';
 import { getAIProvider } from '../ai/provider.js';
 import { buildSystemPrompt, sanitizeMessages, UNANSWERED_MARKER } from '../ai/promptBuilder.js';
 import { botCorsMiddleware } from '../middleware/botCors.js';
-import { chatBotRateLimiter, chatIpRateLimiter } from '../middleware/rateLimit.js';
+import { chatBotRateLimiter, chatIpRateLimiter, chatDailyCapLimiter } from '../middleware/rateLimit.js';
 
 const router = express.Router();
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_MESSAGE_LENGTH = 1500;
+const MAX_HISTORY_MESSAGES = 20;
 
 function sendSse(res, payload) {
   res.write(`data: ${JSON.stringify(payload)}\n\n`);
@@ -78,6 +80,7 @@ router.post(
   botCorsMiddleware,
   chatIpRateLimiter,
   chatBotRateLimiter,
+  chatDailyCapLimiter,
   async (req, res) => {
     const botId = req.params.botId;
     const sessionId = String(req.body?.sessionId || '').trim().slice(0, 120);
@@ -86,9 +89,9 @@ router.post(
     if (!sessionId) {
       return res.status(400).json({ error: 'sessionId is required.' });
     }
-    if (!userMessage || userMessage.length > 1500) {
+    if (!userMessage || userMessage.length > MAX_MESSAGE_LENGTH) {
       return res.status(400).json({
-        error: 'Message must be between 1 and 1500 characters.',
+        error: `Message must be between 1 and ${MAX_MESSAGE_LENGTH} characters.`,
       });
     }
 
@@ -127,13 +130,13 @@ router.post(
 
     db.prepare("UPDATE conversations SET updated_at = datetime('now') WHERE id = ?").run(conv.id);
 
-    // Fetch recent messages for context
+    // Fetch recent messages for context (capped to at most 20 messages)
     const recentRows = db
-      .prepare('SELECT role, content FROM messages WHERE conversation_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 12')
-      .all(conv.id)
+      .prepare('SELECT role, content FROM messages WHERE conversation_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?')
+      .all(conv.id, MAX_HISTORY_MESSAGES)
       .reverse();
 
-    const sanitizedHistory = sanitizeMessages(recentRows, 12);
+    const sanitizedHistory = sanitizeMessages(recentRows, MAX_HISTORY_MESSAGES);
     const systemPrompt = buildSystemPrompt(bot, faqs, { query: userMessage });
 
     // Prepare SSE stream
@@ -207,7 +210,7 @@ router.post(
       console.error('[Chat SSE Error]', err);
       sendSse(res, {
         type: 'error',
-        error: err?.message || 'Unable to generate a response right now.',
+        error: 'Sorry, something went wrong. Please try again.',
       });
       return res.end();
     }
