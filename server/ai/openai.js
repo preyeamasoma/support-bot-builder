@@ -14,7 +14,7 @@ export function createOpenAIAdapter() {
       const stream = await client.chat.completions.create(
         {
           model: config.openaiModel,
-          max_tokens: 600,
+          max_tokens: config.maxTokens,
           temperature: 0.2,
           stream: true,
           messages: [

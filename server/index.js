@@ -5,6 +5,7 @@ import express from 'express';
 import cors from 'cors';
 import { config } from './config.js';
 import { getDb } from './db/index.js';
+import { DEMO_EMAIL, seedDatabase } from './db/seed.js';
 import authRoutes from './routes/auth.js';
 import botsRoutes from './routes/bots.js';
 import chatRoutes from './routes/chat.js';
@@ -17,6 +18,17 @@ app.set('trust proxy', 1);
 
 // Initialize SQLite schema on startup
 getDb();
+
+// In demo mode, recreate the seeded demo account whenever the database is
+// empty (e.g. after a host wipes ephemeral storage on redeploy). Production
+// seeding still requires ALLOW_DEMO_SEED=true via the guard in seedDatabase().
+if (config.demoMode) {
+  const db = getDb();
+  const demoUser = db.prepare('SELECT id FROM users WHERE email = ?').get(DEMO_EMAIL);
+  if (!demoUser) {
+    seedDatabase();
+  }
+}
 
 app.use(express.json({ limit: '256kb' }));
 
@@ -56,6 +68,12 @@ app.get('/widget.js', (_req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', 'public, max-age=300');
   return res.sendFile(widgetPath);
+});
+
+// Serve the static Hearth & Crumb Bakery demo page that embeds the widget
+const demoIndexPath = path.resolve(__dirname, '..', 'demo', 'index.html');
+app.get(['/demo', '/demo/'], (_req, res) => {
+  res.sendFile(demoIndexPath);
 });
 
 // Central error handler

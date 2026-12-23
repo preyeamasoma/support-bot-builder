@@ -2,6 +2,10 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 
+const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
+const DEMO_EMAIL = 'demo@hearthandcrumb.test';
+const DEMO_PASSWORD = 'bakery123';
+
 export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -25,8 +29,8 @@ export default function LoginPage() {
   }
 
   function fillDemo() {
-    setEmail('demo@hearthandcrumb.test');
-    setPassword('bakery123');
+    setEmail(DEMO_EMAIL);
+    setPassword(DEMO_PASSWORD);
     setError('');
   }
 
@@ -43,6 +47,25 @@ export default function LoginPage() {
             Manage your AI support assistant, knowledge base, and visitor conversations.
           </p>
         </div>
+
+        {DEMO_MODE && (
+          <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3.5 text-amber-950">
+            <p className="text-sm font-semibold">Portfolio demo</p>
+            <p className="mt-1 text-xs leading-relaxed text-amber-900">
+              Sign in with the seeded demo bakery account:
+            </p>
+            <p className="mt-2 break-all rounded-lg border border-amber-200 bg-white/70 px-2.5 py-1.5 font-mono text-xs">
+              {DEMO_EMAIL} / {DEMO_PASSWORD}
+            </p>
+            <button
+              type="button"
+              onClick={fillDemo}
+              className="mt-2.5 w-full rounded-lg border border-amber-300 bg-white hover:bg-amber-100 text-amber-900 font-medium py-1.5 text-xs transition"
+            >
+              Fill demo credentials
+            </button>
+          </div>
+        )}
 
         {error && (
           <div className="mb-4 rounded-lg bg-red-50 border border-red-200 px-3.5 py-2.5 text-sm text-red-700">
@@ -82,16 +105,6 @@ export default function LoginPage() {
             {submitting ? 'Signing in...' : 'Sign in'}
           </button>
         </form>
-
-        <div className="mt-5 pt-5 border-t border-slate-100">
-          <button
-            type="button"
-            onClick={fillDemo}
-            className="w-full rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-medium py-2 text-xs transition"
-          >
-            Use Demo Bakery Account (Hearth &amp; Crumb Bakery)
-          </button>
-        </div>
 
         <p className="mt-6 text-center text-sm text-slate-600">
           New here?{' '}

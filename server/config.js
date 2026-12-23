@@ -41,9 +41,20 @@ const clientOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
   .map((o) => o.trim())
   .filter(Boolean);
 
+const demoMode = process.env.DEMO_MODE === 'true';
+const DEFAULT_CHAT_DAILY_CAP_PER_SESSION = 100;
+const DEFAULT_CHAT_DAILY_CAP_PER_BOT = 2000;
+const DEMO_CHAT_DAILY_CAP_PER_SESSION = 30;
+const DEMO_CHAT_DAILY_CAP_PER_BOT = 500;
+const configuredChatDailyCapPerSession =
+  Number(process.env.CHAT_DAILY_CAP_PER_SESSION) || DEFAULT_CHAT_DAILY_CAP_PER_SESSION;
+const configuredChatDailyCapPerBot =
+  Number(process.env.CHAT_DAILY_CAP_PER_BOT) || DEFAULT_CHAT_DAILY_CAP_PER_BOT;
+
 export const config = {
   port: Number(process.env.PORT) || 4000,
   nodeEnv,
+  demoMode,
   // Dev fallback is only reachable outside production (production throws above).
   jwtSecret: configuredJwtSecret || DEV_JWT_SECRET_FALLBACK,
   databasePath,
@@ -53,13 +64,19 @@ export const config = {
   openaiApiKey: process.env.OPENAI_API_KEY || '',
   // Check OpenAI's docs for the current model name before changing this default.
   openaiModel: process.env.OPENAI_MODEL || 'gpt-4o-mini',
+  maxTokens: demoMode ? 200 : 600,
   clientOrigins,
   publicServerUrl: (process.env.PUBLIC_SERVER_URL || `http://localhost:${Number(process.env.PORT) || 4000}`).replace(/\/$/, ''),
   chatRateLimitPerIp: Number(process.env.CHAT_RATE_LIMIT_PER_IP) || 30,
   chatRateLimitPerBot: Number(process.env.CHAT_RATE_LIMIT_PER_BOT) || 200,
   rateLimitWindowMs: Number(process.env.RATE_LIMIT_WINDOW_MS) || 60_000,
-  chatDailyCapPerSession: Number(process.env.CHAT_DAILY_CAP_PER_SESSION) || 100,
-  chatDailyCapPerBot: Number(process.env.CHAT_DAILY_CAP_PER_BOT) || 2000,
+  // Demo mode caps daily usage tightly even if env vars are set higher.
+  chatDailyCapPerSession: demoMode
+    ? Math.min(configuredChatDailyCapPerSession, DEMO_CHAT_DAILY_CAP_PER_SESSION)
+    : configuredChatDailyCapPerSession,
+  chatDailyCapPerBot: demoMode
+    ? Math.min(configuredChatDailyCapPerBot, DEMO_CHAT_DAILY_CAP_PER_BOT)
+    : configuredChatDailyCapPerBot,
   // Allowed attempts per window per IP; the next attempt (15th by default) gets the 429.
   authRateLimitMax: Number(process.env.AUTH_RATE_LIMIT_MAX) || 14,
   authRateLimitWindowMs: Number(process.env.AUTH_RATE_LIMIT_WINDOW_MS) || 15 * 60_000,

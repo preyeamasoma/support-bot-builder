@@ -8,6 +8,8 @@ const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'support-bot-test-'));
 // module (and therefore server/config.js) is imported. Existing env vars take
 // precedence over any local .env file loaded by dotenv.
 process.env.NODE_ENV = 'test';
+process.env.DEMO_MODE = 'false';
+process.env.ALLOW_DEMO_SEED = 'false';
 process.env.AI_PROVIDER = 'mock';
 process.env.DATABASE_PATH = path.join(tempDir, 'test.db');
 process.env.JWT_SECRET = 'test-only-jwt-secret-0123456789abcdef0123456789';

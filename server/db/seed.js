@@ -1,6 +1,39 @@
 import bcrypt from 'bcryptjs';
 import { v4 as uuidv4 } from 'uuid';
+import { config } from '../config.js';
 import { getDb } from './index.js';
+
+export const DEMO_EMAIL = 'demo@hearthandcrumb.test';
+export const DEMO_BOT_ID = 'hearth-crumb-bakery';
+
+// The demo page is served by the backend itself, so its origin is the public
+// backend origin. Include Render's auto-provided URL as a fallback.
+function getDemoAllowedDomains() {
+  const domains = new Set([
+    'http://localhost:5173',
+    'http://localhost:4000',
+    'http://127.0.0.1:5173',
+    'http://127.0.0.1:4000',
+  ]);
+
+  for (const candidate of [
+    process.env.PUBLIC_SERVER_URL,
+    process.env.RENDER_EXTERNAL_URL,
+    config.publicServerUrl,
+  ]) {
+    if (!candidate) continue;
+    try {
+      const url = new URL(candidate);
+      if (url.protocol === 'http:' || url.protocol === 'https:') {
+        domains.add(url.origin);
+      }
+    } catch {
+      // Ignore malformed URL and continue with the other candidates.
+    }
+  }
+
+  return [...domains];
+}
 
 /**
  * Seeds a ready-to-test demo business owner and a fictional bakery
@@ -15,8 +48,7 @@ export function seedDatabase({ forceReset = false } = {}) {
 
   const db = getDb();
 
-  const demoEmail = 'demo@hearthandcrumb.test';
-  const existingUser = db.prepare('SELECT id FROM users WHERE email = ?').get(demoEmail);
+  const existingUser = db.prepare('SELECT id FROM users WHERE email = ?').get(DEMO_EMAIL);
 
   if (existingUser && !forceReset) {
     console.log('Seed data already exists (demo@hearthandcrumb.test). Skipping.');
@@ -28,14 +60,14 @@ export function seedDatabase({ forceReset = false } = {}) {
   }
 
   const userId = 'demo-user-bakery';
-  const botId = 'hearth-crumb-bakery';
+  const botId = DEMO_BOT_ID;
   const passwordHash = bcrypt.hashSync('bakery123', 10);
 
   const insertAll = db.transaction(() => {
     db.prepare(`
       INSERT INTO users (id, email, password_hash, name)
       VALUES (?, ?, ?, ?)
-    `).run(userId, demoEmail, passwordHash, 'Clara Vance (Owner)');
+    `).run(userId, DEMO_EMAIL, passwordHash, 'Clara Vance (Owner)');
 
     db.prepare(`
       INSERT INTO bots (
@@ -65,12 +97,7 @@ export function seedDatabase({ forceReset = false } = {}) {
         'How do I order a custom cake?',
         'Where are you located?',
       ]),
-      JSON.stringify([
-        'http://localhost:5173',
-        'http://localhost:4000',
-        'http://127.0.0.1:5173',
-        'http://127.0.0.1:4000',
-      ])
+      JSON.stringify(getDemoAllowedDomains())
     );
 
     const faqs = [

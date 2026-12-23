@@ -14,7 +14,7 @@ export function createClaudeAdapter() {
       const stream = client.messages.stream(
         {
           model: config.anthropicModel,
-          max_tokens: 600,
+          max_tokens: config.maxTokens,
           temperature: 0.2,
           system: systemPrompt,
           messages: messages.map((m) => ({ role: m.role, content: m.content })),
