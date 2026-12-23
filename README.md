@@ -4,10 +4,35 @@
 
 An AI-powered customer support chat widget that small businesses can embed on any website with a single `<script>` tag.
 
-## Architecture
-- `/client` — Business dashboard (React + Vite + Tailwind CSS)
-- `/widget` — Standalone Shadow DOM embeddable chat widget bundle (`widget.js`)
-- `/server` — Express REST + SSE API, SQLite (`better-sqlite3`), JWT auth, and pluggable AI provider layer (`/server/ai/provider.js`)
+## Project Overview
+
+Support Bot Builder is a full-stack SaaS MVP allowing small businesses to create an AI customer support assistant grounded in their own business info and FAQs, customize the widget, and embed it on any site via a single `<script>` tag.
+
+## Architecture & Directory Structure
+
+- `server/` — Express API (ESM, Node.js), SQLite via `better-sqlite3`, JWT + `bcryptjs` auth, SSE streaming chat, per-bot CORS, and rate limiting.
+  - `server/index.js` — Express entrypoint; mounts `/api/auth`, `/api/bots`, `/api/*` chat/widget routes, `/api/health`, and serves `widget/dist/widget.js` at `/widget.js`.
+  - `server/config.js` — Loads `.env` from project root (and optional `server/.env` override).
+  - `server/db/schema.sql` — SQLite schema (`users`, `bots`, `faqs`, `conversations`, `messages`, `leads`).
+  - `server/db/index.js` — Singleton DB connection and `serializeBot` helper.
+  - `server/db/seed.js` — Seeds demo owner (`demo@hearthandcrumb.test` / `bakery123`) and bot `hearth-crumb-bakery` (**Hearth & Crumb Bakery**).
+  - `server/ai/provider.js` — Factory selecting `claude`, `openai`, or `mock` via `AI_PROVIDER`.
+  - `server/ai/claude.js` & `server/ai/openai.js` — Streaming adapters (`@anthropic-ai/sdk`, `openai`).
+  - `server/ai/mock.js` — Keyword-matching offline streaming adapter for key-free testing.
+  - `server/ai/promptBuilder.js` — Grounded system prompt builder, injection hardening, and `[[UNANSWERED]]` marker handling.
+  - `server/middleware/auth.js` — Bearer JWT authentication (`requireAuth`).
+  - `server/middleware/botCors.js` — Per-bot CORS middleware: validates the request `Origin` (falling back to `Referer`) against the bot's `allowed_domains` plus `CLIENT_ORIGIN` for the dashboard preview. Requests with no `Origin`/`Referer` are rejected when the bot has allowed domains configured.
+  - `server/middleware/rateLimit.js` — Per-IP and per-bot+IP rate limiters (`express-rate-limit`) plus daily session/bot message caps.
+  - `server/routes/auth.js` — `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`.
+  - `server/routes/bots.js` — Bot CRUD, FAQ CRUD, `POST /api/bots/:botId/import-url`, conversations, leads, and `GET /api/bots/:botId/analytics`.
+  - `server/routes/chat.js` — Public `GET /api/widget/:botId/config`, `GET /api/chat/:botId/history`, SSE `POST /api/chat/:botId`, and `POST /api/widget/:botId/leads`.
+- `widget/` — Standalone vanilla JS widget compiled via Vite IIFE mode into `widget/dist/widget.js`.
+  - `widget/src/main.js` — Reads `data-bot-id` / `data-api-base` from `<script>` and exports `mountSupportWidget` (`window.SupportBotWidget`).
+  - `widget/src/ui.js` & `widget/src/styles.js` — Shadow DOM UI (floating launcher, mobile-responsive window, SSE streaming, `localStorage` session memory, quick replies, "Talk to a human" lead form).
+  - `widget/src/api.js` — Config, history, SSE stream parser, and lead submission client.
+- `client/` — Business dashboard (React 19 + Vite + Tailwind CSS v3 + React Router).
+  - `client/src/pages/` — `LoginPage.jsx`, `RegisterPage.jsx`, `DashboardPage.jsx`.
+  - `client/src/components/` — `Layout.jsx`, `BotSettingsForm.jsx`, `KnowledgeBaseEditor.jsx`, `WidgetPreview.jsx`, `EmbedCodeCard.jsx`, `ConversationsView.jsx`, `LeadsView.jsx`, `AnalyticsView.jsx`.
 
 ## Local Setup & Running
 
@@ -45,6 +70,17 @@ An AI-powered customer support chat widget that small businesses can embed on an
    - API & Widget Host: `http://localhost:4000` (`/widget.js`)
    - Standalone Host Isolation Test: open `widget/index.html` via Vite (`npm --prefix widget run dev`) while the server is running.
 
+## Common Commands
+
+Run from project root:
+- `npm run install:all` — Install dependencies in `server/`, `widget/`, and `client/`.
+- `npm run seed` — Seed SQLite DB (`npm --prefix server run seed -- --reset` to reset demo data).
+- `npm run build:widget` — Build standalone `widget/dist/widget.js` bundle.
+- `npm run build:client` — Build production dashboard into `client/dist/`.
+- `npm run build` — Build both widget and client.
+- `npm run dev:server` — Start Express API on `http://localhost:4000` with `--watch`.
+- `npm run dev:client` — Start Vite dashboard on `http://localhost:5173` (proxies `/api` and `/widget.js` to `:4000`).
+
 ## Deployment
 
 ### Backend + Widget Bundle (Render or Railway)
@@ -73,3 +109,10 @@ An AI-powered customer support chat widget that small businesses can embed on an
 - **Document & multi-page crawling**: PDF upload and chunked RAG retrieval (embeddings/pgvector) for large knowledge bases that exceed a single prompt.
 - **Custom domains & branding removal**: white-label widget CDN hosting and file upload for logos (S3/R2).
 - **Automated tests**: integration test suite (Vitest/Supertest + Playwright) for SSE streaming, CORS, and Shadow DOM widget rendering.
+
+## Important Conventions & Guardrails
+
+- **Secrets:** Never hardcode API keys or JWT secrets; read all configuration from `.env` via `server/config.js`.
+- **Widget Isolation:** Any changes in `widget/src/` require `npm run build:widget` before `http://localhost:4000/widget.js` or the dashboard `WidgetPreview` reflects them.
+- **Unanswered Marker:** `server/ai/promptBuilder.js` instructs models to append `[[UNANSWERED]]` when knowledge is missing; `server/routes/chat.js` uses a sliding tail buffer to strip this marker before emitting SSE tokens and records `is_unanswered = 1` in SQLite.
+- **CORS:** Public widget/chat routes validate the request `Origin` (falling back to `Referer`) against each bot's `allowed_domains` plus `CLIENT_ORIGIN`; requests with no `Origin`/`Referer` are rejected when the bot has allowed domains configured.
