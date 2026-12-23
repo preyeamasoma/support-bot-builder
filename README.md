@@ -1,3 +1,5 @@
+[![CI](https://github.com/preyeamasoma/support-bot-builder/actions/workflows/ci.yml/badge.svg)](https://github.com/preyeamasoma/support-bot-builder/actions/workflows/ci.yml)
+
 # Support Bot Builder
 
 An AI-powered customer support chat widget that small businesses can embed on any website with a single `<script>` tag.
