@@ -1,0 +1,46 @@
+services:
+  - type: web
+    name: support-bot-builder-api
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm --prefix server ci && npm --prefix widget ci && npm --prefix widget run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+
+    # Optional: attach a persistent disk for SQLite so conversations and leads
+    # survive redeploys (persistent disks require a paid instance type).
+    # After attaching it, set DATABASE_PATH to /data/support-bot.db.
+    # disk:
+    #   name: support-bot-data
+    #   mountPath: /data
+    #   sizeGB: 1
+
+    # Required environment variables. Values are intentionally omitted; set
+    # them in the Render dashboard (or when prompted by the Blueprint).
+    envVars:
+      - key: NODE_ENV
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: AI_PROVIDER
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ANTHROPIC_MODEL
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_MODEL
+        sync: false
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: PUBLIC_SERVER_URL
+        sync: false
+      - key: DEMO_MODE
+        sync: false
+      - key: ALLOW_DEMO_SEED
+        sync: false
+      - key: DATABASE_PATH
+        sync: false
