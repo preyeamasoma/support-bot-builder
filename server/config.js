@@ -14,6 +14,28 @@ const databasePath = path.isAbsolute(rawDbPath)
   ? rawDbPath
   : path.resolve(__dirname, rawDbPath);
 
+const nodeEnv = process.env.NODE_ENV || 'development';
+const DEV_JWT_SECRET_FALLBACK = 'dev-only-secret-change-in-production';
+const ENV_EXAMPLE_JWT_SECRET_PLACEHOLDER = 'change-this-to-a-long-random-secret-in-production';
+const configuredJwtSecret = process.env.JWT_SECRET || '';
+
+if (nodeEnv === 'production') {
+  if (!configuredJwtSecret) {
+    throw new Error('JWT_SECRET is required when NODE_ENV=production.');
+  }
+  if (configuredJwtSecret.length < 32) {
+    throw new Error('JWT_SECRET must be at least 32 characters when NODE_ENV=production.');
+  }
+  if (
+    configuredJwtSecret === DEV_JWT_SECRET_FALLBACK ||
+    configuredJwtSecret === ENV_EXAMPLE_JWT_SECRET_PLACEHOLDER
+  ) {
+    throw new Error(
+      'JWT_SECRET must not be the development fallback or the .env.example placeholder in production.'
+    );
+  }
+}
+
 const clientOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
   .split(',')
   .map((o) => o.trim())
@@ -21,8 +43,9 @@ const clientOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
 
 export const config = {
   port: Number(process.env.PORT) || 4000,
-  nodeEnv: process.env.NODE_ENV || 'development',
-  jwtSecret: process.env.JWT_SECRET || 'dev-only-secret-change-in-production',
+  nodeEnv,
+  // Dev fallback is only reachable outside production (production throws above).
+  jwtSecret: configuredJwtSecret || DEV_JWT_SECRET_FALLBACK,
   databasePath,
   aiProvider: (process.env.AI_PROVIDER || 'openai').toLowerCase(),
   anthropicApiKey: process.env.ANTHROPIC_API_KEY || '',

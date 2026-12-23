@@ -8,6 +8,11 @@ import { getDb } from './index.js';
  * Safe to run repeatedly (idempotent via fixed demo IDs/emails).
  */
 export function seedDatabase({ forceReset = false } = {}) {
+  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_DEMO_SEED !== 'true') {
+    console.error('Refusing to seed demo data when NODE_ENV=production. Set ALLOW_DEMO_SEED=true to override.');
+    process.exit(1);
+  }
+
   const db = getDb();
 
   const demoEmail = 'demo@hearthandcrumb.test';
