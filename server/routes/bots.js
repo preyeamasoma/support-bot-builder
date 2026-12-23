@@ -60,13 +60,116 @@ function areQuestionsSimilar(a, b) {
   return union > 0 && overlap / union >= 0.5;
 }
 
+const IMPORT_MAX_REDIRECTS = 3;
+const IMPORT_TIMEOUT_MS = 10_000;
+const IMPORT_MAX_BYTES = 512 * 1024;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+
+const BLOCKED_IPV4 = new net.BlockList();
+[
+  ['0.0.0.0', 8],
+  ['10.0.0.0', 8],
+  ['100.64.0.0', 10],
+  ['127.0.0.0', 8],
+  ['169.254.0.0', 16],
+  ['172.16.0.0', 12],
+  ['192.0.0.0', 24],
+  ['192.0.2.0', 24],
+  ['192.168.0.0', 16],
+  ['198.18.0.0', 15],
+  ['198.51.100.0', 24],
+  ['203.0.113.0', 24],
+  ['224.0.0.0', 4],
+  ['240.0.0.0', 4],
+].forEach(([address, prefix]) => BLOCKED_IPV4.addSubnet(address, prefix, 'ipv4'));
+
+const BLOCKED_IPV6 = new net.BlockList();
+[
+  ['::', 128],
+  ['::1', 128],
+  ['fc00::', 7],
+  ['fe80::', 10],
+  ['ff00::', 8],
+  ['2001:db8::', 32],
+  ['2001:10::', 28],
+  ['2001::', 32], // Teredo (can embed an IPv4 address)
+  ['2002::', 16], // 6to4 (can embed an IPv4 address)
+  ['64:ff9b::', 96], // NAT64 well-known prefix
+  ['64:ff9b:1::', 48], // NAT64 local-use prefix
+  ['100::', 64],
+].forEach(([address, prefix]) => BLOCKED_IPV6.addSubnet(address, prefix, 'ipv6'));
+
 function isPrivateIp(ip) {
-  if (!net.isIP(ip)) return true;
-  if (ip === '127.0.0.1' || ip === '::1' || ip === '0.0.0.0') return true;
-  if (ip.startsWith('10.') || ip.startsWith('192.168.') || ip.startsWith('169.254.')) return true;
-  if (/^172\.(1[6-9]|2\d|3[01])\./.test(ip)) return true;
-  if (ip.startsWith('fc') || ip.startsWith('fd') || ip.startsWith('fe80:')) return true;
-  return false;
+  const normalized = String(ip || '').trim().replace(/^\[|\]$/g, '').split('%')[0];
+  const version = net.isIP(normalized);
+  if (version === 4) return BLOCKED_IPV4.check(normalized, 'ipv4');
+  if (version === 6) {
+    // BlockList also evaluates IPv4-mapped IPv6 (e.g. ::ffff:127.0.0.1) against IPv4 rules.
+    if (BLOCKED_IPV4.check(normalized, 'ipv6')) return true;
+    return BLOCKED_IPV6.check(normalized, 'ipv6');
+  }
+  return true;
+}
+
+/**
+ * Validates a single import hop: only http(s), no local hostnames, and every
+ * resolved IPv4/IPv6 address must be public. Re-run on every redirect hop.
+ */
+async function validateImportUrl(url) {
+  if (!['http:', 'https:'].includes(url.protocol)) {
+    return 'Only http and https URLs are supported.';
+  }
+
+  const hostname = url.hostname.replace(/^\[|\]$/g, '').toLowerCase().replace(/\.$/, '');
+  if (!hostname) {
+    return 'Please enter a valid http(s) URL.';
+  }
+  if (
+    hostname === 'localhost' ||
+    hostname.endsWith('.localhost') ||
+    hostname.endsWith('.local') ||
+    hostname.endsWith('.internal')
+  ) {
+    return 'Cannot import from private or local network addresses.';
+  }
+  if (net.isIP(hostname) && isPrivateIp(hostname)) {
+    return 'Cannot import from private or local network addresses.';
+  }
+
+  let addresses;
+  try {
+    addresses = await dns.lookup(hostname, { all: true, verbatim: true });
+  } catch {
+    return 'Could not resolve hostname.';
+  }
+  if (!addresses.length) {
+    return 'Could not resolve hostname.';
+  }
+  if (addresses.some(({ address }) => isPrivateIp(address))) {
+    return 'Cannot import from private or local network addresses.';
+  }
+  return null;
+}
+
+async function readResponseTextLimited(response, maxBytes) {
+  if (!response.body) return '';
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (total < maxBytes) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+      const remaining = maxBytes - total;
+      const slice = value.byteLength > remaining ? value.subarray(0, remaining) : value;
+      chunks.push(slice);
+      total += slice.byteLength;
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+  return Buffer.concat(chunks.map((chunk) => Buffer.from(chunk))).toString('utf8');
 }
 
 function stripHtmlToText(html) {
@@ -320,51 +423,77 @@ router.post('/:botId/import-url', async (req, res) => {
   if (!existing) return res.status(404).json({ error: 'Bot not found.' });
 
   const rawUrl = String(req.body?.url || '').trim();
-  let parsedUrl;
+  let currentUrl;
   try {
-    parsedUrl = new URL(rawUrl);
+    currentUrl = new URL(rawUrl);
   } catch {
     return res.status(400).json({ error: 'Please enter a valid http(s) URL.' });
   }
 
-  if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
-    return res.status(400).json({ error: 'Only http and https URLs are supported.' });
-  }
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), IMPORT_TIMEOUT_MS);
 
-  // Basic SSRF protection: reject private/loopback host resolutions
   try {
-    const { address } = await dns.lookup(parsedUrl.hostname);
-    if (isPrivateIp(address)) {
-      return res.status(400).json({ error: 'Cannot import from private or local network addresses.' });
+    let response;
+    let redirectCount = 0;
+
+    while (true) {
+      // Re-validate protocol, hostname, and every resolved IP on each hop.
+      const hopError = await validateImportUrl(currentUrl);
+      if (hopError) {
+        return res.status(400).json({ error: hopError });
+      }
+
+      response = await fetch(currentUrl.toString(), {
+        redirect: 'manual',
+        signal: controller.signal,
+        headers: { 'User-Agent': 'SupportBotBuilder-Importer/1.0' },
+      });
+
+      if (REDIRECT_STATUSES.has(response.status)) {
+        const location = response.headers.get('location');
+        await response.body?.cancel().catch(() => {});
+        if (!location) {
+          return res.status(400).json({ error: 'Redirect response was missing a Location header.' });
+        }
+        if (redirectCount >= IMPORT_MAX_REDIRECTS) {
+          return res.status(400).json({ error: 'Too many redirects (max 3).' });
+        }
+        try {
+          currentUrl = new URL(location, currentUrl);
+        } catch {
+          return res.status(400).json({ error: 'Redirected to an invalid URL.' });
+        }
+        redirectCount += 1;
+        continue;
+      }
+      break;
     }
-  } catch {
-    return res.status(400).json({ error: 'Could not resolve hostname.' });
-  }
-
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
-    const response = await fetch(parsedUrl.toString(), {
-      signal: controller.signal,
-      headers: { 'User-Agent': 'SupportBotBuilder-Importer/1.0' },
-    });
-    clearTimeout(timeout);
 
     if (!response.ok) {
+      await response.body?.cancel().catch(() => {});
       return res.status(400).json({ error: `Website returned HTTP ${response.status}.` });
     }
 
-    const html = await response.text();
+    const contentType = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    if (!contentType.startsWith('text/')) {
+      await response.body?.cancel().catch(() => {});
+      return res.status(400).json({ error: 'Only text-based pages can be imported.' });
+    }
+
+    const html = await readResponseTextLimited(response, IMPORT_MAX_BYTES);
     const extracted = stripHtmlToText(html).slice(0, 6000);
     if (!extracted) {
       return res.status(400).json({ error: 'No readable text found at that URL.' });
     }
 
-    return res.json({ text: extracted, sourceUrl: parsedUrl.toString() });
+    return res.json({ text: extracted, sourceUrl: currentUrl.toString() });
   } catch (err) {
     return res.status(502).json({
       error: err?.name === 'AbortError' ? 'Timed out fetching URL.' : 'Failed to fetch URL content.',
     });
+  } finally {
+    clearTimeout(timeout);
   }
 });
 
