@@ -6,6 +6,17 @@ const TONE_GUIDANCE = {
 
 export const UNANSWERED_MARKER = '[[UNANSWERED]]';
 
+// Reserved prompt tags. Any of these sequences appearing inside business
+// knowledge text (e.g. imported from a web page) must not create new section
+// boundaries, so they are neutralized before being wrapped in the prompt.
+const SECTION_TAG_RE = /<\s*(\/?)\s*(core_facts|business_knowledge|faqs)\b[^>]*>/gi;
+
+function neutralizeSectionTags(text = '') {
+  return String(text).replace(SECTION_TAG_RE, (match) =>
+    match.replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  );
+}
+
 const STOP_WORDS = new Set([
   'the', 'and', 'for', 'are', 'but', 'not', 'you', 'all', 'can', 'had', 'her',
   'was', 'one', 'our', 'out', 'day', 'get', 'has', 'him', 'his', 'how', 'its',
@@ -135,17 +146,20 @@ export function buildSystemPrompt(bot, faqs = [], options = {}) {
   const faqBlock =
     knowledge.faqs.length > 0
       ? knowledge.faqs
-          .map((f, i) => `Q${i + 1}: ${f.question}\nA${i + 1}: ${f.answer}`)
+          .map(
+            (f, i) =>
+              `Q${i + 1}: ${neutralizeSectionTags(f.question)}\nA${i + 1}: ${neutralizeSectionTags(f.answer)}`
+          )
           .join('\n\n')
       : 'No matching FAQs provided.';
 
   const infoBlock = knowledge.businessInfo
-    ? knowledge.businessInfo
+    ? neutralizeSectionTags(knowledge.businessInfo)
     : 'No additional business information provided.';
 
   return [
-    `You are the official customer support assistant for "${bot.businessName}".`,
-    bot.description ? `Business summary: ${bot.description}` : '',
+    `You are the official customer support assistant for "${neutralizeSectionTags(bot.businessName)}".`,
+    bot.description ? `Business summary: ${neutralizeSectionTags(bot.description)}` : '',
     `Tone: ${toneText}`,
     '',
     'STRICT GROUNDING & SAFETY RULES (NON-NEGOTIABLE):',
@@ -159,7 +173,7 @@ export function buildSystemPrompt(bot, faqs = [], options = {}) {
     '8. Keep replies concise and easy to read in a small chat widget (typically 1-4 sentences, or short bullet points when listing items).',
     '',
     '<core_facts>',
-    knowledge.coreFacts,
+    neutralizeSectionTags(knowledge.coreFacts),
     '</core_facts>',
     '',
     '<business_knowledge>',
