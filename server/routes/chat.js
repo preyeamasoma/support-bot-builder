@@ -63,9 +63,14 @@ router.get('/chat/:botId/history', botCorsMiddleware, (req, res) => {
     return res.json({ conversationId: null, messages: [] });
   }
 
-  const messages = db
-    .prepare('SELECT id, role, content, created_at FROM messages WHERE conversation_id = ? ORDER BY created_at ASC')
+  const rows = db
+    .prepare('SELECT id, role, content, created_at, is_unanswered FROM messages WHERE conversation_id = ? ORDER BY created_at ASC')
     .all(conv.id);
+
+  const messages = rows.map(({ is_unanswered, ...row }) => ({
+    ...row,
+    unanswered: Boolean(is_unanswered),
+  }));
 
   return res.json({ conversationId: conv.id, messages });
 });

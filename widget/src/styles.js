@@ -441,6 +441,32 @@ export function buildStyles(brandColor = '#2563eb') {
       40% { transform: scale(1); opacity: 1; }
     }
 
+    .sbb-launcher:focus-visible {
+      outline: 2px solid var(--sbb-brand);
+      outline-offset: 3px;
+      box-shadow: 0 0 0 3px #ffffff, 0 12px 28px rgba(15, 23, 42, 0.24);
+    }
+
+    .sbb-human-btn:focus-visible,
+    .sbb-icon-btn:focus-visible {
+      outline: 2px solid #ffffff;
+      outline-offset: 2px;
+    }
+
+    .sbb-handoff-inline:focus-visible,
+    .sbb-chip:focus-visible,
+    .sbb-send:focus-visible,
+    .sbb-secondary-btn:focus-visible {
+      outline: 2px solid var(--sbb-brand);
+      outline-offset: 2px;
+    }
+
+    .sbb-input:focus-visible,
+    .sbb-textarea:focus-visible {
+      outline: 2px solid var(--sbb-brand);
+      outline-offset: 1px;
+    }
+
     @media (max-width: 480px) {
       .sbb-root:not(.sbb-inline) {
         right: 12px;

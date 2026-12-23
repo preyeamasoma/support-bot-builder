@@ -78,10 +78,13 @@ export async function mountSupportWidget({
   let isStreaming = false;
   let showHandoff = false;
   let messages = [];
+  let activeAssistantBubble = null;
 
   // Build DOM skeleton
   const panel = document.createElement('div');
   panel.className = isOpen ? 'sbb-panel' : 'sbb-panel sbb-hidden';
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-label', `${config.businessName} support chat`);
 
   const header = document.createElement('div');
   header.className = 'sbb-header';
@@ -127,6 +130,7 @@ export async function mountSupportWidget({
 
   const messagesEl = document.createElement('div');
   messagesEl.className = 'sbb-messages';
+  messagesEl.setAttribute('aria-live', 'polite');
 
   const quickRepliesEl = document.createElement('div');
   quickRepliesEl.className = 'sbb-quick-replies sbb-hidden';
@@ -149,7 +153,7 @@ export async function mountSupportWidget({
   handoffEl.className = 'sbb-handoff-view sbb-hidden';
   handoffEl.innerHTML = `
     <h3>Talk to our team</h3>
-    <p>Leave your contact info and a brief note. Someone from ${config.businessName.replace(/</g, '&lt;')} will reach out by email.</p>
+    <p data-el="intro"></p>
     <div class="sbb-error sbb-hidden" data-el="err"></div>
     <div class="sbb-success sbb-hidden" data-el="ok">Thanks! Your message has been sent to our team. We'll follow up soon.</div>
     <form data-el="leadForm" style="display:flex;flex-direction:column;gap:10px;">
@@ -171,6 +175,8 @@ export async function mountSupportWidget({
       </div>
     </form>
   `;
+  handoffEl.querySelector('[data-el="intro"]').textContent =
+    `Leave your contact info and a brief note. Someone from ${config.businessName} will reach out by email.`;
 
   panel.append(header, messagesEl, quickRepliesEl, formEl, handoffEl);
 
@@ -205,6 +211,7 @@ export async function mountSupportWidget({
 
   function renderMessages() {
     messagesEl.innerHTML = '';
+    activeAssistantBubble = null;
 
     // Always display greeting at top of thread
     const greetRow = document.createElement('div');
@@ -227,6 +234,9 @@ export async function mountSupportWidget({
         bubble.textContent = msg.content;
       }
       row.appendChild(bubble);
+      if (msg.role === 'assistant') {
+        activeAssistantBubble = bubble;
+      }
 
       if (msg.unanswered) {
         const cta = document.createElement('button');
@@ -242,6 +252,17 @@ export async function mountSupportWidget({
 
     messagesEl.scrollTop = messagesEl.scrollHeight;
     renderQuickReplies();
+  }
+
+  // Streaming fast path: update only the last assistant bubble instead of
+  // rebuilding the entire message list on every token.
+  function updateActiveAssistantBubble(msg) {
+    if (!activeAssistantBubble) {
+      renderMessages();
+      return;
+    }
+    activeAssistantBubble.textContent = msg.content;
+    messagesEl.scrollTop = messagesEl.scrollHeight;
   }
 
   function setHandoffMode(next) {
@@ -269,9 +290,18 @@ export async function mountSupportWidget({
     }
   }
 
+  function handleDocumentKeydown(e) {
+    if (e.key === 'Escape' && isOpen) {
+      e.preventDefault();
+      toggleOpen(false);
+      launcher.focus();
+    }
+  }
+
   launcher.addEventListener('click', () => toggleOpen());
   closeBtn.addEventListener('click', () => toggleOpen(false));
   humanBtn.addEventListener('click', () => setHandoffMode(!showHandoff));
+  document.addEventListener('keydown', handleDocumentKeydown);
 
   const leadForm = handoffEl.querySelector('[data-el="leadForm"]');
   const leadErr = handoffEl.querySelector('[data-el="err"]');
@@ -330,7 +360,7 @@ export async function mountSupportWidget({
         onToken(chunk) {
           assistantMsg.pending = false;
           assistantMsg.content += chunk;
-          renderMessages();
+          updateActiveAssistantBubble(assistantMsg);
         },
         onDone(meta) {
           assistantMsg.pending = false;
@@ -366,7 +396,7 @@ export async function mountSupportWidget({
       messages = history.messages.map((m) => ({
         role: m.role,
         content: m.content,
-        unanswered: false,
+        unanswered: m.role === 'assistant' && Boolean(m.unanswered),
       }));
     }
   } catch {
@@ -377,6 +407,7 @@ export async function mountSupportWidget({
 
   return {
     destroy() {
+      document.removeEventListener('keydown', handleDocumentKeydown);
       host.remove();
     },
     open() {
