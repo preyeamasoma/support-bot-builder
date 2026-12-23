@@ -71,3 +71,14 @@ export const chatDailyCapLimiter = (req, res, next) => {
   counters.perBot.set(botId, botCount + 1);
   return next();
 };
+
+// Limit login/register attempts per IP to slow down credential brute force.
+export const authRateLimiter = rateLimit({
+  windowMs: config.authRateLimitWindowMs,
+  max: config.authRateLimitMax,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: 'Too many attempts from this IP address. Please try again later.',
+  },
+});

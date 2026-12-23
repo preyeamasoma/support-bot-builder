@@ -36,4 +36,6 @@ export const config = {
   rateLimitWindowMs: Number(process.env.RATE_LIMIT_WINDOW_MS) || 60_000,
   chatDailyCapPerSession: Number(process.env.CHAT_DAILY_CAP_PER_SESSION) || 100,
   chatDailyCapPerBot: Number(process.env.CHAT_DAILY_CAP_PER_BOT) || 2000,
+  authRateLimitMax: Number(process.env.AUTH_RATE_LIMIT_MAX) || 10,
+  authRateLimitWindowMs: Number(process.env.AUTH_RATE_LIMIT_WINDOW_MS) || 15 * 60_000,
 };
