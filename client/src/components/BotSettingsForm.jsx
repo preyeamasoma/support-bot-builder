@@ -7,6 +7,9 @@ export default function BotSettingsForm({
   saving,
   onRegenerateWebhookSecret,
   regeneratingSecret = false,
+  onSendTestNotification,
+  testingNotification = false,
+  testResult = null,
 }) {
   const [newChip, setNewChip] = useState('');
   const [newDomain, setNewDomain] = useState('');
@@ -291,6 +294,32 @@ export default function BotSettingsForm({
             <code>sha256=HMAC_SHA256(secret, rawBody)</code>. Regenerating invalidates the old secret
             immediately.
           </p>
+        </div>
+
+        <div className="space-y-2">
+          <button
+            type="button"
+            onClick={onSendTestNotification}
+            disabled={testingNotification || saving}
+            className="rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 disabled:opacity-50 px-3 py-2 text-xs font-semibold text-blue-700"
+          >
+            {testingNotification ? 'Sending test notification...' : 'Send test notification'}
+          </button>
+          <p className="text-xs text-slate-500">
+            Saves these settings, then sends a sample email and signs a sample webhook (if enabled).
+          </p>
+          {testResult && (
+            <p
+              role="status"
+              className={`rounded-lg border px-3 py-2 text-xs ${
+                testResult.ok
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  : 'border-red-200 bg-red-50 text-red-700'
+              }`}
+            >
+              {testResult.text}
+            </p>
+          )}
         </div>
       </div>
 

@@ -37,6 +37,8 @@ export default function DashboardPage() {
   const [newBusinessName, setNewBusinessName] = useState('');
   const [creating, setCreating] = useState(false);
   const [regeneratingSecret, setRegeneratingSecret] = useState(false);
+  const [testingNotification, setTestingNotification] = useState(false);
+  const [notificationTest, setNotificationTest] = useState(null);
 
   async function loadBots(preferredId = null) {
     setLoadingBots(true);
@@ -89,11 +91,12 @@ export default function DashboardPage() {
     };
   }, [selectedBotId]);
 
-  async function saveDraftBot() {
-    if (!draftBot) return;
+  async function saveDraftBot(options = {}) {
+    if (!draftBot) return null;
+    const silent = options?.silent === true;
     setSaving(true);
     setErrorMsg('');
-    setStatusMsg('');
+    if (!silent) setStatusMsg('');
     try {
       const data = await apiRequest(`/api/bots/${draftBot.id}`, {
         method: 'PATCH',
@@ -114,12 +117,61 @@ export default function DashboardPage() {
       });
       setDraftBot(data.bot);
       setBots((prev) => prev.map((b) => (b.id === data.bot.id ? data.bot : b)));
-      setStatusMsg('Changes saved.');
-      setTimeout(() => setStatusMsg(''), 2500);
+      if (!silent) {
+        setStatusMsg('Changes saved.');
+        setTimeout(() => setStatusMsg(''), 2500);
+      }
+      return data.bot;
     } catch (err) {
       setErrorMsg(err.message);
+      return null;
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function sendTestNotification() {
+    if (!draftBot) return;
+    setTestingNotification(true);
+    setNotificationTest(null);
+    setErrorMsg('');
+    try {
+      const saved = await saveDraftBot({ silent: true });
+      if (!saved) return;
+      const data = await apiRequest(`/api/bots/${saved.id}/notifications/test`, {
+        method: 'POST',
+      });
+      const parts = [];
+      const email = data.results?.email;
+      const webhook = data.results?.webhook;
+      if (email && !email.skipped) {
+        if (email.ok && email.mode === 'console') {
+          parts.push('Email: SMTP is not configured, so the test notification was logged to the server console.');
+        } else if (email.ok) {
+          parts.push('Email: test message sent.');
+        } else {
+          parts.push(`Email failed: ${email.error || 'unknown error'}`);
+        }
+      } else {
+        parts.push('Email: skipped.');
+      }
+      if (webhook && !webhook.skipped) {
+        if (webhook.ok) {
+          parts.push(`Webhook: test delivered (HTTP ${webhook.status}).`);
+        } else {
+          parts.push(`Webhook failed: ${webhook.error || 'unknown error'}`);
+        }
+      } else {
+        parts.push('Webhook: skipped.');
+      }
+      setNotificationTest({ ok: Boolean(data.ok), text: parts.join(' ') });
+      setStatusMsg(data.ok ? 'Test notification complete.' : 'Test notification finished with errors.');
+      setTimeout(() => setStatusMsg(''), 3000);
+    } catch (err) {
+      setErrorMsg(err.message);
+      setNotificationTest({ ok: false, text: err.message });
+    } finally {
+      setTestingNotification(false);
     }
   }
 
@@ -252,6 +304,9 @@ export default function DashboardPage() {
                   saving={saving}
                   onRegenerateWebhookSecret={regenerateWebhookSecret}
                   regeneratingSecret={regeneratingSecret}
+                  onSendTestNotification={sendTestNotification}
+                  testingNotification={testingNotification}
+                  testResult={notificationTest}
                 />
               </div>
               <div className="xl:col-span-5 xl:sticky xl:top-20">

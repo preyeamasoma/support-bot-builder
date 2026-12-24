@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { getDb, serializeBot } from '../db/index.js';
 import { requireAuth } from '../middleware/auth.js';
 import { URL_FETCH_TIMEOUT_MS, validatePublicHttpUrl } from '../lib/urlSafety.js';
+import { sendLeadNotifications } from '../notifications/dispatch.js';
 
 const router = express.Router();
 router.use(requireAuth);
@@ -336,6 +337,47 @@ router.patch('/:botId', (req, res) => {
 
   const updated = db.prepare('SELECT * FROM bots WHERE id = ?').get(existing.id);
   return res.json({ bot: serializeBot(updated) });
+});
+
+// Send a test notification through the bot's configured email and/or webhook
+router.post('/:botId/notifications/test', async (req, res) => {
+  const existing = getOwnedBot(req.params.botId, req.user.id);
+  if (!existing) return res.status(404).json({ error: 'Bot not found.' });
+
+  const emailEnabled =
+    existing.notify_email_enabled === undefined ? true : Boolean(existing.notify_email_enabled);
+  const recipient = String(existing.notify_email || req.user.email || '').trim();
+  const webhookUrl = String(existing.notify_webhook_url || '').trim();
+
+  if (!emailEnabled && !webhookUrl) {
+    return res.status(400).json({
+      error: 'Enable lead emails or add a webhook URL before sending a test notification.',
+    });
+  }
+
+  const results = await sendLeadNotifications({
+    bot: {
+      id: existing.id,
+      businessName: existing.business_name,
+      notifyEmail: recipient,
+      notifyEmailEnabled: emailEnabled,
+      notifyWebhookUrl: webhookUrl,
+      notifyWebhookSecret: existing.notify_webhook_secret,
+      ownerEmail: req.user.email,
+    },
+    lead: {
+      id: 'test-lead',
+      name: 'Test Visitor',
+      email: 'visitor@example.com',
+      message: 'This is a test lead notification from your Support Bot Builder dashboard.',
+      conversationId: null,
+      createdAt: new Date().toISOString(),
+    },
+    event: 'notification.test',
+  });
+
+  const ok = Object.values(results).every((result) => result?.ok || result?.skipped);
+  return res.json({ ok, results });
 });
 
 // Regenerate the per-bot webhook signing secret (owner only)
