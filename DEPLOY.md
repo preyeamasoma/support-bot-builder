@@ -66,6 +66,11 @@ In the Render service, open **Environment** and set the following. Do not commit
 | `OPENAI_MODEL` | `gpt-4o-mini` by default; check OpenAI’s docs for the current model name before changing it. |
 | `PUBLIC_SERVER_URL` | The Render service URL from Step 1, with no trailing slash, e.g. `https://support-bot-builder-api.onrender.com`. This origin is added to the seeded bakery bot’s allowed domains so the `/demo` page can use the widget. |
 | `CLIENT_ORIGIN` | The Vercel production URL from Step 3, with no trailing slash, e.g. `https://support-bot-dashboard.vercel.app`. You can temporarily enter a placeholder and update it in Step 4. Multiple origins can be comma-separated. |
+| `SMTP_HOST` | Optional SMTP host for lead notification emails, e.g. `smtp.resend.com` or `smtp.sendgrid.net`. Leave unset to log lead notifications to the Render logs instead. |
+| `SMTP_PORT` | SMTP port, default `587` (use `465` for implicit TLS). |
+| `SMTP_USER` | SMTP username (if your provider requires authentication). |
+| `SMTP_PASS` | SMTP password or API key. Keep it only in Render's environment variables. |
+| `MAIL_FROM` | Sender address for lead emails, e.g. `Support Bot <no-reply@yourdomain.com>`. Required with `SMTP_HOST` to enable email delivery. |
 | `DEMO_MODE` | `true` — auto-seeds the demo bakery when missing and enforces demo caps. |
 | `ALLOW_DEMO_SEED` | `true` — required in production to let the startup demo seed run. Keep this unset/false outside demo deployments. |
 | `DATABASE_PATH` | `./data/support-bot.db` (default, ephemeral) or `/data/support-bot.db` if you attached a persistent disk at `/data`. |
@@ -76,6 +81,43 @@ Notes:
 - `DEMO_MODE=true` enforces 30 chat messages per visitor session per day, 500 messages per bot per day, and a lower `max_tokens` value, even if rate-limit env vars are set higher.
 - Render also provides `RENDER_EXTERNAL_URL` automatically; the seed uses it as a fallback if `PUBLIC_SERVER_URL` is missing, but set `PUBLIC_SERVER_URL` explicitly.
 - Save the environment variables. If the service already deployed before you finished, choose **Manual Deploy → Deploy latest commit** (or restart the service) so the first boot runs with the final values.
+
+### Lead notifications (email and webhooks)
+
+Each bot has a **Lead Notifications** section in the dashboard's **Settings & Preview** tab:
+
+- **Email me new leads** — sends the visitor's name, email, message, and a dashboard conversation link (built from `CLIENT_ORIGIN`) whenever a visitor submits the "Talk to a human" form. The notification address defaults to the owner's login email and can be overridden per bot. If `SMTP_HOST` or `MAIL_FROM` is not set, the server logs the notification to the Render logs instead of failing.
+- **Webhook URL** — optional. Lead submissions POST JSON asynchronously (the visitor's response never waits for SMTP or webhook delivery). Redirects are not followed, private/local destinations are blocked using the same DNS/IP validation as URL import, each attempt has a 10-second timeout, and a failed attempt is retried once.
+- **Webhook Signing Secret** — generated per bot, visible to the owner, and regenerable from the dashboard (the old secret stops working immediately). Regenerate it before sharing access or if it leaks.
+- **Send test notification** — saves the settings and sends a sample email and/or signed webhook, reporting each channel's result inline.
+
+Webhook deliveries use these headers:
+
+| Header | Value |
+|---|---|
+| `Content-Type` | `application/json` |
+| `X-SupportBot-Event` | `lead.created` for real leads, `notification.test` for the dashboard test button |
+| `X-SupportBot-Signature` | `sha256=` followed by the hex HMAC-SHA256 of the raw request body using the bot's webhook signing secret |
+
+Example payload:
+
+```json
+{
+  "event": "lead.created",
+  "bot_id": "hearth-crumb-bakery",
+  "lead": {
+    "id": "…",
+    "name": "Jordan Rivera",
+    "email": "jordan@example.com",
+    "message": "Interested in a custom cake",
+    "conversation_id": "…"
+  },
+  "conversation_url": "https://your-dashboard.vercel.app/dashboard?bot=hearth-crumb-bakery&tab=conversations&conversation=…",
+  "created_at": "2026-01-01T12:00:00.000Z"
+}
+```
+
+Verify deliveries by computing HMAC-SHA256 over the exact raw request body with the bot's secret and comparing it to the header value (use a constant-time comparison). For the test button's webhook, `event` is `notification.test`.
 
 ---
 
@@ -200,3 +242,5 @@ Keep the key only in Render’s environment variables — never in Vercel, `rend
 - [ ] Sending beyond the configured cap returns HTTP `429`.
 - [ ] A low monthly spend limit and alert are configured in the AI provider dashboard.
 - [ ] `DEMO_MODE=true` and `ALLOW_DEMO_SEED=true` are set on Render, and the demo account is recreated after a database reset/restart with ephemeral storage.
+- [ ] Dashboard → Settings & Preview → **Send test notification** reports a console fallback (`SMTP_HOST`/`MAIL_FROM` unset) or a sent email (SMTP configured).
+- [ ] If a webhook URL is configured, it receives a signed `lead.created` payload and rejects private/local URLs; a real lead's notification arrives after submission without delaying the visitor.

@@ -79,6 +79,11 @@ Server variables read in `server/config.js`:
 | `OPENAI_MODEL` | `gpt-4o-mini` | OpenAI model name; check OpenAI's docs for the current model name. |
 | `CLIENT_ORIGIN` | `http://localhost:5173` | Comma-separated dashboard origins allowed by dashboard CORS and the widget preview. |
 | `PUBLIC_SERVER_URL` | `http://localhost:<PORT>` | Public backend origin used for embed snippets and the seeded demo bot's allowed domains. |
+| `SMTP_HOST` | empty | Optional SMTP host for lead notification emails. Leave unset (or without `MAIL_FROM`) to log notifications to the server console instead. |
+| `SMTP_PORT` | `587` | SMTP port; `465` enables implicit TLS. |
+| `SMTP_USER` | empty | SMTP username when the server requires authentication. |
+| `SMTP_PASS` | empty | SMTP password or API key; keep it only in `.env` or the host's secret settings. |
+| `MAIL_FROM` | empty | Sender address for lead emails (required with `SMTP_HOST` to enable email delivery). |
 | `DEMO_MODE` | `false` | `true` auto-seeds the demo bakery when missing and clamps demo caps. |
 | `ALLOW_DEMO_SEED` | `false` | Must be `true` to run the seed in production. |
 | `CHAT_RATE_LIMIT_PER_IP` | `30` | Chat requests per IP per window. |
@@ -95,6 +100,29 @@ Dashboard build-time variables (Vite inlines them, so rebuild/redeploy after cha
 | --- | --- | --- |
 | `VITE_API_BASE` | empty (same origin / dev proxy) | Backend origin the dashboard calls, with no trailing slash. |
 | `VITE_DEMO_MODE` | unset | `true` shows the Portfolio demo credentials notice on the login page. |
+
+## Lead notifications
+
+When a visitor submits the "Talk to a human" form (`POST /api/widget/:botId/leads`), the server returns `201` immediately and dispatches notifications in the background (see `server/notifications/dispatch.js`). Both channels are per-bot and configured in **Dashboard → Settings & Preview → Lead Notifications**:
+
+- **Email** — uses `nodemailer` with `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `MAIL_FROM`. The message lists the visitor's name, email, message, and a dashboard link built from the first `CLIENT_ORIGIN` (with `?bot=…&tab=conversations&conversation=…` so the dashboard opens that transcript). All visitor-supplied text is HTML-escaped. The address defaults to the owner's login email and can be overridden; the email toggle can disable email per bot. If `SMTP_HOST` or `MAIL_FROM` is missing, the server logs the full notification to the console instead and never crashes. SMTP failures are logged and swallowed.
+- **Webhook** — optional URL. The server POSTs JSON asynchronously, never follows redirects, applies the same private-address/SSRF validation and 10-second timeout as URL import (`server/lib/urlSafety.js`), and retries once on failure. A blocked private/local address is never fetched.
+- **Signing secret** — each bot has a random secret (migrated for existing bots and generated for new ones). Owners can view it in the dashboard and regenerate it; regenerating invalidates the old secret immediately.
+
+Webhook request shape:
+
+```
+POST <webhook URL>
+Content-Type: application/json
+X-SupportBot-Event: lead.created
+X-SupportBot-Signature: sha256=<hex HMAC-SHA256 of the raw body using the bot's secret>
+
+{"event":"lead.created","bot_id":"…","lead":{"id":"…","name":"…","email":"…","message":"…","conversation_id":"…"},"conversation_url":"https://<CLIENT_ORIGIN>/dashboard?bot=…&tab=conversations&conversation=…","created_at":"<ISO timestamp>"}
+```
+
+Compute `HMAC-SHA256(secret, rawBody)` and compare it to the signature header in constant time. The dashboard's **Send test notification** button saves the current settings first, then sends a sample email and/or signed webhook (`event: "notification.test"`) and shows per-channel results. If SMTP is unconfigured, the test email reports that it was logged to the server console.
+
+---
 
 ## Demo mode and the `/demo` page
 
@@ -127,7 +155,7 @@ Run from the project root:
   npm test
   ```
 
-  It runs **35 tests** covering auth, tenant isolation, chat streaming and prompt behavior, rate limits, daily caps, URL-import SSRF rules, and config validation. Tests use `AI_PROVIDER=mock`, a temporary SQLite database, and need no API key.
+  It runs **49 tests** covering auth, tenant isolation, chat streaming and prompt behavior, rate limits, daily caps, URL-import SSRF rules, config validation, and lead notifications (email content/escaping, SMTP fallback, HMAC-signed webhooks, private-address blocking, settings/secret ownership, and non-blocking lead submission). Tests use `AI_PROVIDER=mock`, a temporary SQLite database, and need no API key or SMTP server — notification network calls are stubbed.
 - GitHub Actions (`.github/workflows/ci.yml`) runs on Node.js 22: installs server/widget/client dependencies, runs the server tests with `AI_PROVIDER=mock`, builds the widget, and builds the client.
 - There are no automated browser/E2E tests for the widget or dashboard; CI builds both bundles.
 
@@ -178,6 +206,11 @@ In the Render service's **Environment** settings (do not commit these values):
 | `OPENAI_MODEL` | `gpt-4o-mini` by default; check OpenAI's docs before changing it. |
 | `PUBLIC_SERVER_URL` | The Render service URL from step 1, no trailing slash. This origin is added to the seeded bakery bot's allowed domains. |
 | `CLIENT_ORIGIN` | The Vercel production URL from step 3, no trailing slash. Multiple origins can be comma-separated. |
+| `SMTP_HOST` | Optional SMTP host for lead emails (e.g. `smtp.resend.com`). Leave unset to log notifications to Render logs instead. |
+| `SMTP_PORT` | SMTP port, default `587` (`465` for implicit TLS). |
+| `SMTP_USER` | SMTP username when required by the provider. |
+| `SMTP_PASS` | SMTP password or API key; keep it only in Render's environment variables. |
+| `MAIL_FROM` | Sender address for lead emails, e.g. `Support Bot <no-reply@yourdomain.com>`. Required with `SMTP_HOST`. |
 | `DEMO_MODE` | `true` — auto-seeds the demo bakery when missing and enforces demo caps. |
 | `ALLOW_DEMO_SEED` | `true` — required in production for the demo seed to run. Keep unset/false outside demo deployments. |
 | `DATABASE_PATH` | `./data/support-bot.db` (default, ephemeral) or `/data/support-bot.db` with a disk mounted at `/data`. |
@@ -188,6 +221,7 @@ Notes:
 - `DEMO_MODE=true` enforces 30 messages per session per day, 500 per bot per day, and lower `max_tokens`, even if rate-limit env vars are higher.
 - Render provides `RENDER_EXTERNAL_URL` automatically as a seed fallback, but set `PUBLIC_SERVER_URL` explicitly.
 - Save the variables, then restart or choose **Manual Deploy → Deploy latest commit** so the first boot uses the final values.
+- Lead notifications work in the deployed demo too: configure the `SMTP_*`/`MAIL_FROM` variables for email (or leave them unset to log to Render logs), and optionally set a webhook URL and regenerate its signing secret in the dashboard. See [Lead notifications](#lead-notifications) for the payload, signing header, and test button details.
 
 ### 3. Create the Vercel project and set `VITE_API_BASE`
 
