@@ -5,8 +5,7 @@ import { getAIProvider } from '../ai/provider.js';
 import { buildSystemPrompt, sanitizeMessages, UNANSWERED_MARKER } from '../ai/promptBuilder.js';
 import { botCorsMiddleware } from '../middleware/botCors.js';
 import { chatBotRateLimiter, chatIpRateLimiter, chatDailyCapLimiter } from '../middleware/rateLimit.js';
-import { buildConversationUrl, sendLeadEmailNotification } from '../notifications/email.js';
-import { buildWebhookPayload, deliverWebhook } from '../notifications/webhook.js';
+import { scheduleLeadNotifications } from '../notifications/dispatch.js';
 
 const router = express.Router();
 
@@ -270,40 +269,28 @@ router.post('/widget/:botId/leads', botCorsMiddleware, chatIpRateLimiter, async 
   `).run(leadId, botId, conversationId, name, email, message);
 
   const leadRow = db.prepare('SELECT * FROM leads WHERE id = ?').get(leadId);
-  const conversationUrl = buildConversationUrl({ botId, conversationId });
-  const emailEnabled =
-    bot.notify_email_enabled === undefined ? true : Boolean(bot.notify_email_enabled);
-  const emailLead = {
-    id: leadRow.id,
-    name: leadRow.name,
-    email: leadRow.email,
-    message: leadRow.message,
-    conversationId: leadRow.conversation_id,
-    createdAt: leadRow.created_at,
-  };
 
-  if (emailEnabled) {
-    await sendLeadEmailNotification({
-      bot: { id: bot.id, businessName: bot.business_name },
-      lead: emailLead,
-      conversationUrl,
-      to: bot.notify_email || bot.owner_email,
-    });
-  }
-
-  if (bot.notify_webhook_url) {
-    await deliverWebhook({
-      url: bot.notify_webhook_url,
-      secret: bot.notify_webhook_secret,
-      payload: buildWebhookPayload({
-        event: 'lead.created',
-        botId: bot.id,
-        lead: emailLead,
-        conversationUrl,
-        createdAt: new Date().toISOString(),
-      }),
-    });
-  }
+  // Delivery happens in the background; the visitor gets their 201 immediately.
+  scheduleLeadNotifications({
+    bot: {
+      id: bot.id,
+      businessName: bot.business_name,
+      notifyEmail: bot.notify_email,
+      notifyEmailEnabled:
+        bot.notify_email_enabled === undefined ? true : Boolean(bot.notify_email_enabled),
+      notifyWebhookUrl: bot.notify_webhook_url,
+      notifyWebhookSecret: bot.notify_webhook_secret,
+      ownerEmail: bot.owner_email,
+    },
+    lead: {
+      id: leadRow.id,
+      name: leadRow.name,
+      email: leadRow.email,
+      message: leadRow.message,
+      conversationId: leadRow.conversation_id,
+      createdAt: leadRow.created_at,
+    },
+  });
 
   return res.status(201).json({
     ok: true,
