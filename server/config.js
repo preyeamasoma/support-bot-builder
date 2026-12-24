@@ -67,6 +67,13 @@ export const config = {
   maxTokens: demoMode ? 200 : 600,
   clientOrigins,
   publicServerUrl: (process.env.PUBLIC_SERVER_URL || `http://localhost:${Number(process.env.PORT) || 4000}`).replace(/\/$/, ''),
+  // SMTP lead notifications. Email sending falls back to console logging when
+  // SMTP_HOST or MAIL_FROM is missing.
+  smtpHost: process.env.SMTP_HOST || '',
+  smtpPort: Number(process.env.SMTP_PORT) || 587,
+  smtpUser: process.env.SMTP_USER || '',
+  smtpPass: process.env.SMTP_PASS || '',
+  mailFrom: process.env.MAIL_FROM || '',
   chatRateLimitPerIp: Number(process.env.CHAT_RATE_LIMIT_PER_IP) || 30,
   chatRateLimitPerBot: Number(process.env.CHAT_RATE_LIMIT_PER_BOT) || 200,
   rateLimitWindowMs: Number(process.env.RATE_LIMIT_WINDOW_MS) || 60_000,

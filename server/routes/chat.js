@@ -5,6 +5,7 @@ import { getAIProvider } from '../ai/provider.js';
 import { buildSystemPrompt, sanitizeMessages, UNANSWERED_MARKER } from '../ai/promptBuilder.js';
 import { botCorsMiddleware } from '../middleware/botCors.js';
 import { chatBotRateLimiter, chatIpRateLimiter, chatDailyCapLimiter } from '../middleware/rateLimit.js';
+import { buildConversationUrl, sendLeadEmailNotification } from '../notifications/email.js';
 
 const router = express.Router();
 
@@ -225,7 +226,7 @@ router.post(
 /**
  * "Talk to a human" lead capture endpoint.
  */
-router.post('/widget/:botId/leads', botCorsMiddleware, chatIpRateLimiter, (req, res) => {
+router.post('/widget/:botId/leads', botCorsMiddleware, chatIpRateLimiter, async (req, res) => {
   const botId = req.params.botId;
   const name = String(req.body?.name || '').trim().slice(0, 120);
   const email = String(req.body?.email || '').trim().toLowerCase().slice(0, 180);
@@ -240,7 +241,14 @@ router.post('/widget/:botId/leads', botCorsMiddleware, chatIpRateLimiter, (req, 
   }
 
   const db = getDb();
-  const bot = db.prepare('SELECT id FROM bots WHERE id = ?').get(botId);
+  const bot = db
+    .prepare(`
+      SELECT b.id, b.business_name, u.email AS owner_email
+      FROM bots b
+      JOIN users u ON u.id = b.user_id
+      WHERE b.id = ?
+    `)
+    .get(botId);
   if (!bot) {
     return res.status(404).json({ error: 'Support bot not found.' });
   }
@@ -258,6 +266,22 @@ router.post('/widget/:botId/leads', botCorsMiddleware, chatIpRateLimiter, (req, 
     INSERT INTO leads (id, bot_id, conversation_id, name, email, message)
     VALUES (?, ?, ?, ?, ?, ?)
   `).run(leadId, botId, conversationId, name, email, message);
+
+  const leadRow = db.prepare('SELECT * FROM leads WHERE id = ?').get(leadId);
+  const conversationUrl = buildConversationUrl({ botId, conversationId });
+  await sendLeadEmailNotification({
+    bot: { id: bot.id, businessName: bot.business_name },
+    lead: {
+      id: leadRow.id,
+      name: leadRow.name,
+      email: leadRow.email,
+      message: leadRow.message,
+      conversationId: leadRow.conversation_id,
+      createdAt: leadRow.created_at,
+    },
+    conversationUrl,
+    to: bot.owner_email,
+  });
 
   return res.status(201).json({
     ok: true,

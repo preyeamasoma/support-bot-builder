@@ -26,6 +26,7 @@ export default function DashboardPage() {
   const [draftBot, setDraftBot] = useState(null);
   const [faqs, setFaqs] = useState([]);
   const [activeTab, setActiveTab] = useState('settings');
+  const [initialConversationId, setInitialConversationId] = useState(null);
 
   const [loadingBots, setLoadingBots] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -58,7 +59,13 @@ export default function DashboardPage() {
   }
 
   useEffect(() => {
-    loadBots();
+    const params = new URLSearchParams(window.location.search);
+    const queryTab = params.get('tab');
+    if (queryTab && TABS.some((tab) => tab.id === queryTab)) {
+      setActiveTab(queryTab);
+    }
+    setInitialConversationId(params.get('conversation') || null);
+    loadBots(params.get('bot'));
   }, []);
 
   useEffect(() => {
@@ -142,6 +149,7 @@ export default function DashboardPage() {
       selectedBotId={selectedBotId}
       onSelectBot={(id) => {
         setSelectedBotId(id);
+        setInitialConversationId(null);
         setStatusMsg('');
       }}
       onCreateBotClick={() => setShowCreateModal(true)}
@@ -227,7 +235,12 @@ export default function DashboardPage() {
 
           {activeTab === 'embed' && <EmbedCodeCard bot={draftBot} />}
 
-          {activeTab === 'conversations' && <ConversationsView botId={draftBot.id} />}
+          {activeTab === 'conversations' && (
+            <ConversationsView
+              botId={draftBot.id}
+              initialConversationId={initialConversationId}
+            />
+          )}
 
           {activeTab === 'unanswered' && (
             <UnansweredView

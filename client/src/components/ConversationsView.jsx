@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { apiRequest } from '../api/client.js';
 
-export default function ConversationsView({ botId }) {
+export default function ConversationsView({ botId, initialConversationId = null }) {
   const [conversations, setConversations] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [transcript, setTranscript] = useState([]);
@@ -21,7 +21,10 @@ export default function ConversationsView({ botId }) {
         if (!active) return;
         setConversations(data.conversations || []);
         if (data.conversations?.length > 0) {
-          setSelectedId(data.conversations[0].id);
+          const hasInitial =
+            initialConversationId &&
+            data.conversations.some((conv) => conv.id === initialConversationId);
+          setSelectedId(hasInitial ? initialConversationId : data.conversations[0].id);
         }
       })
       .catch((err) => {
@@ -34,7 +37,7 @@ export default function ConversationsView({ botId }) {
     return () => {
       active = false;
     };
-  }, [botId]);
+  }, [botId, initialConversationId]);
 
   useEffect(() => {
     if (!selectedId) return;
