@@ -20,6 +20,9 @@ CREATE TABLE IF NOT EXISTS bots (
   business_info TEXT NOT NULL DEFAULT '',
   quick_replies TEXT NOT NULL DEFAULT '[]',
   allowed_domains TEXT NOT NULL DEFAULT '[]',
+  notify_email TEXT NOT NULL DEFAULT '',
+  notify_email_enabled INTEGER NOT NULL DEFAULT 1,
+  notify_webhook_url TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now')),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE

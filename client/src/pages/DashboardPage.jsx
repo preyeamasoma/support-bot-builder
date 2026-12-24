@@ -106,6 +106,9 @@ export default function DashboardPage() {
           businessInfo: draftBot.businessInfo,
           quickReplies: draftBot.quickReplies,
           allowedDomains: draftBot.allowedDomains,
+          notifyEmail: draftBot.notifyEmail,
+          notifyEmailEnabled: draftBot.notifyEmailEnabled,
+          notifyWebhookUrl: draftBot.notifyWebhookUrl,
         }),
       });
       setDraftBot(data.bot);

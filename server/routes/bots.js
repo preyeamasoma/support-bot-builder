@@ -10,6 +10,40 @@ router.use(requireAuth);
 
 const VALID_TONES = new Set(['friendly', 'professional', 'casual']);
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function isValidHttpUrl(value) {
+  try {
+    const url = new URL(value);
+    return (url.protocol === 'http:' || url.protocol === 'https:') && Boolean(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
+function parseBooleanSetting(value, fallback) {
+  if (value === undefined) return fallback;
+  if (typeof value === 'boolean') return value;
+  if (value === 1 || value === 0) return Boolean(value);
+  return null;
+}
+
+function validateNotifyEmail(value) {
+  const email = String(value ?? '').trim().toLowerCase();
+  if (email && (email.length > 180 || !EMAIL_RE.test(email))) {
+    return { error: 'Please enter a valid notification email address.' };
+  }
+  return { value: email };
+}
+
+function validateNotifyWebhookUrl(value) {
+  const webhookUrl = String(value ?? '').trim();
+  if (!webhookUrl) return { value: '' };
+  if (webhookUrl.length > 2000 || !isValidHttpUrl(webhookUrl)) {
+    return { error: 'Webhook URL must be a valid http(s) URL.' };
+  }
+  return { value: webhookUrl };
+}
 
 function getOwnedBot(botId, userId) {
   const db = getDb();
@@ -217,14 +251,34 @@ router.post('/', (req, res) => {
     return res.status(400).json({ error: 'Business name is required (max 120 chars).' });
   }
 
+  const notifyEmailResult =
+    req.body?.notifyEmail !== undefined
+      ? validateNotifyEmail(req.body.notifyEmail)
+      : { value: String(req.user.email || '').trim().toLowerCase() };
+  if (notifyEmailResult.error) {
+    return res.status(400).json({ error: notifyEmailResult.error });
+  }
+  const notifyEmail = notifyEmailResult.value || String(req.user.email || '').trim().toLowerCase();
+
+  const notifyEmailEnabled = parseBooleanSetting(req.body?.notifyEmailEnabled, true);
+  if (notifyEmailEnabled === null) {
+    return res.status(400).json({ error: 'notifyEmailEnabled must be true or false.' });
+  }
+
+  const notifyWebhookResult = validateNotifyWebhookUrl(req.body?.notifyWebhookUrl);
+  if (notifyWebhookResult.error) {
+    return res.status(400).json({ error: notifyWebhookResult.error });
+  }
+
   const db = getDb();
   const botId = uuidv4();
 
   db.prepare(`
     INSERT INTO bots (
       id, user_id, business_name, description, tone, greeting_message,
-      brand_color, logo_url, business_info, quick_replies, allowed_domains
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      brand_color, logo_url, business_info, quick_replies, allowed_domains,
+      notify_email, notify_email_enabled, notify_webhook_url
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     botId,
     req.user.id,
@@ -236,7 +290,10 @@ router.post('/', (req, res) => {
     logoUrl,
     businessInfo,
     JSON.stringify(quickReplies),
-    JSON.stringify(allowedDomains)
+    JSON.stringify(allowedDomains),
+    notifyEmail,
+    notifyEmailEnabled ? 1 : 0,
+    notifyWebhookResult.value
   );
 
   const created = db.prepare('SELECT * FROM bots WHERE id = ?').get(botId);
@@ -311,12 +368,39 @@ router.patch('/:botId', (req, res) => {
       ? JSON.stringify(sanitizeStringArray(body.allowedDomains, 20, 200))
       : existing.allowed_domains;
 
+  let notifyEmail = existing.notify_email || '';
+  if (body.notifyEmail !== undefined) {
+    const notifyEmailResult = validateNotifyEmail(body.notifyEmail);
+    if (notifyEmailResult.error) {
+      return res.status(400).json({ error: notifyEmailResult.error });
+    }
+    notifyEmail = notifyEmailResult.value;
+  }
+
+  const notifyEmailEnabled = parseBooleanSetting(
+    body.notifyEmailEnabled,
+    existing.notify_email_enabled === undefined ? true : Boolean(existing.notify_email_enabled)
+  );
+  if (notifyEmailEnabled === null) {
+    return res.status(400).json({ error: 'notifyEmailEnabled must be true or false.' });
+  }
+
+  let notifyWebhookUrl = existing.notify_webhook_url || '';
+  if (body.notifyWebhookUrl !== undefined) {
+    const notifyWebhookResult = validateNotifyWebhookUrl(body.notifyWebhookUrl);
+    if (notifyWebhookResult.error) {
+      return res.status(400).json({ error: notifyWebhookResult.error });
+    }
+    notifyWebhookUrl = notifyWebhookResult.value;
+  }
+
   const db = getDb();
   db.prepare(`
     UPDATE bots
     SET business_name = ?, description = ?, tone = ?, greeting_message = ?,
         brand_color = ?, logo_url = ?, business_info = ?, quick_replies = ?,
-        allowed_domains = ?, updated_at = datetime('now')
+        allowed_domains = ?, notify_email = ?, notify_email_enabled = ?,
+        notify_webhook_url = ?, updated_at = datetime('now')
     WHERE id = ? AND user_id = ?
   `).run(
     businessName,
@@ -328,6 +412,9 @@ router.patch('/:botId', (req, res) => {
     businessInfo,
     quickReplies,
     allowedDomains,
+    notifyEmail,
+    notifyEmailEnabled ? 1 : 0,
+    notifyWebhookUrl,
     existing.id,
     req.user.id
   );

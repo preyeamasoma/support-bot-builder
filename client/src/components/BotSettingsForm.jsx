@@ -197,6 +197,67 @@ export default function BotSettingsForm({ bot, onDraftChange, onSave, saving }) 
         </div>
       </div>
 
+      <div className="border-t border-slate-100 pt-5 space-y-4">
+        <div>
+          <h3 className="text-sm font-semibold text-slate-900">Lead Notifications</h3>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Get notified when a visitor submits the &ldquo;Talk to a human&rdquo; form.
+          </p>
+        </div>
+
+        <label className="flex items-start gap-3 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={bot.notifyEmailEnabled !== false}
+            onChange={(e) => updateField('notifyEmailEnabled', e.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+          />
+          <span>
+            <span className="block text-sm font-medium text-slate-800">Email me new leads</span>
+            <span className="block text-xs text-slate-500">
+              Send lead details and a dashboard conversation link by email. If SMTP is not configured
+              on the server, the notification is logged there instead.
+            </span>
+          </span>
+        </label>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Notification Email
+            </label>
+            <input
+              type="email"
+              maxLength={180}
+              value={bot.notifyEmail || ''}
+              onChange={(e) => updateField('notifyEmail', e.target.value)}
+              placeholder="Defaults to your login email"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+            />
+            <p className="text-xs text-slate-500 mt-1">
+              Leave blank to use the account owner&apos;s login email.
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Webhook URL (optional)
+            </label>
+            <input
+              type="url"
+              maxLength={2000}
+              value={bot.notifyWebhookUrl || ''}
+              onChange={(e) => updateField('notifyWebhookUrl', e.target.value)}
+              placeholder="https://example.com/hooks/leads"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+            />
+            <p className="text-xs text-slate-500 mt-1">
+              Receives a signed <code>lead.created</code> POST. Private and local addresses are blocked.
+            </p>
+          </div>
+        </div>
+      </div>
+
       <div>
         <label className="block text-xs font-semibold text-slate-700 mb-1">
           Allowed Website Domains (CORS Security)

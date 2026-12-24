@@ -243,7 +243,7 @@ router.post('/widget/:botId/leads', botCorsMiddleware, chatIpRateLimiter, async 
   const db = getDb();
   const bot = db
     .prepare(`
-      SELECT b.id, b.business_name, u.email AS owner_email
+      SELECT b.id, b.business_name, b.notify_email, b.notify_email_enabled, u.email AS owner_email
       FROM bots b
       JOIN users u ON u.id = b.user_id
       WHERE b.id = ?
@@ -269,19 +269,23 @@ router.post('/widget/:botId/leads', botCorsMiddleware, chatIpRateLimiter, async 
 
   const leadRow = db.prepare('SELECT * FROM leads WHERE id = ?').get(leadId);
   const conversationUrl = buildConversationUrl({ botId, conversationId });
-  await sendLeadEmailNotification({
-    bot: { id: bot.id, businessName: bot.business_name },
-    lead: {
-      id: leadRow.id,
-      name: leadRow.name,
-      email: leadRow.email,
-      message: leadRow.message,
-      conversationId: leadRow.conversation_id,
-      createdAt: leadRow.created_at,
-    },
-    conversationUrl,
-    to: bot.owner_email,
-  });
+  const emailEnabled =
+    bot.notify_email_enabled === undefined ? true : Boolean(bot.notify_email_enabled);
+  if (emailEnabled) {
+    await sendLeadEmailNotification({
+      bot: { id: bot.id, businessName: bot.business_name },
+      lead: {
+        id: leadRow.id,
+        name: leadRow.name,
+        email: leadRow.email,
+        message: leadRow.message,
+        conversationId: leadRow.conversation_id,
+        createdAt: leadRow.created_at,
+      },
+      conversationUrl,
+      to: bot.notify_email || bot.owner_email,
+    });
+  }
 
   return res.status(201).json({
     ok: true,

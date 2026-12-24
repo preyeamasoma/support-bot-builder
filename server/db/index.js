@@ -32,7 +32,25 @@ export function getDb() {
     dbInstance.exec('ALTER TABLE messages ADD COLUMN resolved_at TEXT');
   }
 
+  ensureColumn(dbInstance, 'bots', 'notify_email', "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(dbInstance, 'bots', 'notify_email_enabled', 'INTEGER NOT NULL DEFAULT 1');
+  ensureColumn(dbInstance, 'bots', 'notify_webhook_url', "TEXT NOT NULL DEFAULT ''");
+
+  // Existing bots default their notification address to the owner's login email.
+  dbInstance.exec(`
+    UPDATE bots
+    SET notify_email = COALESCE((SELECT email FROM users WHERE users.id = bots.user_id), '')
+    WHERE notify_email IS NULL OR notify_email = ''
+  `);
+
   return dbInstance;
+}
+
+function ensureColumn(db, table, column, definition) {
+  const columns = db.prepare(`PRAGMA table_info(${table})`).all();
+  if (!columns.some((col) => col.name === column)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  }
 }
 
 export function safeJsonParse(raw, fallback) {
@@ -58,6 +76,9 @@ export function serializeBot(row) {
     businessInfo: row.business_info,
     quickReplies: safeJsonParse(row.quick_replies, []),
     allowedDomains: safeJsonParse(row.allowed_domains, []),
+    notifyEmail: row.notify_email || '',
+    notifyEmailEnabled: row.notify_email_enabled === undefined ? true : Boolean(row.notify_email_enabled),
+    notifyWebhookUrl: row.notify_webhook_url || '',
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
