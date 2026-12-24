@@ -35,12 +35,20 @@ export function getDb() {
   ensureColumn(dbInstance, 'bots', 'notify_email', "TEXT NOT NULL DEFAULT ''");
   ensureColumn(dbInstance, 'bots', 'notify_email_enabled', 'INTEGER NOT NULL DEFAULT 1');
   ensureColumn(dbInstance, 'bots', 'notify_webhook_url', "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(dbInstance, 'bots', 'notify_webhook_secret', "TEXT NOT NULL DEFAULT ''");
 
   // Existing bots default their notification address to the owner's login email.
   dbInstance.exec(`
     UPDATE bots
     SET notify_email = COALESCE((SELECT email FROM users WHERE users.id = bots.user_id), '')
     WHERE notify_email IS NULL OR notify_email = ''
+  `);
+
+  // Every bot gets a webhook signing secret, including pre-existing rows.
+  dbInstance.exec(`
+    UPDATE bots
+    SET notify_webhook_secret = lower(hex(randomblob(32)))
+    WHERE notify_webhook_secret IS NULL OR notify_webhook_secret = ''
   `);
 
   return dbInstance;
@@ -79,6 +87,7 @@ export function serializeBot(row) {
     notifyEmail: row.notify_email || '',
     notifyEmailEnabled: row.notify_email_enabled === undefined ? true : Boolean(row.notify_email_enabled),
     notifyWebhookUrl: row.notify_webhook_url || '',
+    notifyWebhookSecret: row.notify_webhook_secret || '',
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

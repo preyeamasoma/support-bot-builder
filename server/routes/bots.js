@@ -1,9 +1,9 @@
 import express from 'express';
-import dns from 'node:dns/promises';
-import net from 'node:net';
+import { randomBytes } from 'node:crypto';
 import { v4 as uuidv4 } from 'uuid';
 import { getDb, serializeBot } from '../db/index.js';
 import { requireAuth } from '../middleware/auth.js';
+import { URL_FETCH_TIMEOUT_MS, validatePublicHttpUrl } from '../lib/urlSafety.js';
 
 const router = express.Router();
 router.use(requireAuth);
@@ -95,95 +95,9 @@ function areQuestionsSimilar(a, b) {
 }
 
 const IMPORT_MAX_REDIRECTS = 3;
-const IMPORT_TIMEOUT_MS = 10_000;
+const IMPORT_TIMEOUT_MS = URL_FETCH_TIMEOUT_MS;
 const IMPORT_MAX_BYTES = 512 * 1024;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
-
-const BLOCKED_IPV4 = new net.BlockList();
-[
-  ['0.0.0.0', 8],
-  ['10.0.0.0', 8],
-  ['100.64.0.0', 10],
-  ['127.0.0.0', 8],
-  ['169.254.0.0', 16],
-  ['172.16.0.0', 12],
-  ['192.0.0.0', 24],
-  ['192.0.2.0', 24],
-  ['192.168.0.0', 16],
-  ['198.18.0.0', 15],
-  ['198.51.100.0', 24],
-  ['203.0.113.0', 24],
-  ['224.0.0.0', 4],
-  ['240.0.0.0', 4],
-].forEach(([address, prefix]) => BLOCKED_IPV4.addSubnet(address, prefix, 'ipv4'));
-
-const BLOCKED_IPV6 = new net.BlockList();
-[
-  ['::', 128],
-  ['::1', 128],
-  ['fc00::', 7],
-  ['fe80::', 10],
-  ['ff00::', 8],
-  ['2001:db8::', 32],
-  ['2001:10::', 28],
-  ['2001::', 32], // Teredo (can embed an IPv4 address)
-  ['2002::', 16], // 6to4 (can embed an IPv4 address)
-  ['64:ff9b::', 96], // NAT64 well-known prefix
-  ['64:ff9b:1::', 48], // NAT64 local-use prefix
-  ['100::', 64],
-].forEach(([address, prefix]) => BLOCKED_IPV6.addSubnet(address, prefix, 'ipv6'));
-
-function isPrivateIp(ip) {
-  const normalized = String(ip || '').trim().replace(/^\[|\]$/g, '').split('%')[0];
-  const version = net.isIP(normalized);
-  if (version === 4) return BLOCKED_IPV4.check(normalized, 'ipv4');
-  if (version === 6) {
-    // BlockList also evaluates IPv4-mapped IPv6 (e.g. ::ffff:127.0.0.1) against IPv4 rules.
-    if (BLOCKED_IPV4.check(normalized, 'ipv6')) return true;
-    return BLOCKED_IPV6.check(normalized, 'ipv6');
-  }
-  return true;
-}
-
-/**
- * Validates a single import hop: only http(s), no local hostnames, and every
- * resolved IPv4/IPv6 address must be public. Re-run on every redirect hop.
- */
-async function validateImportUrl(url) {
-  if (!['http:', 'https:'].includes(url.protocol)) {
-    return 'Only http and https URLs are supported.';
-  }
-
-  const hostname = url.hostname.replace(/^\[|\]$/g, '').toLowerCase().replace(/\.$/, '');
-  if (!hostname) {
-    return 'Please enter a valid http(s) URL.';
-  }
-  if (
-    hostname === 'localhost' ||
-    hostname.endsWith('.localhost') ||
-    hostname.endsWith('.local') ||
-    hostname.endsWith('.internal')
-  ) {
-    return 'Cannot import from private or local network addresses.';
-  }
-  if (net.isIP(hostname) && isPrivateIp(hostname)) {
-    return 'Cannot import from private or local network addresses.';
-  }
-
-  let addresses;
-  try {
-    addresses = await dns.lookup(hostname, { all: true, verbatim: true });
-  } catch {
-    return 'Could not resolve hostname.';
-  }
-  if (!addresses.length) {
-    return 'Could not resolve hostname.';
-  }
-  if (addresses.some(({ address }) => isPrivateIp(address))) {
-    return 'Cannot import from private or local network addresses.';
-  }
-  return null;
-}
 
 async function readResponseTextLimited(response, maxBytes) {
   if (!response.body) return '';
@@ -277,8 +191,8 @@ router.post('/', (req, res) => {
     INSERT INTO bots (
       id, user_id, business_name, description, tone, greeting_message,
       brand_color, logo_url, business_info, quick_replies, allowed_domains,
-      notify_email, notify_email_enabled, notify_webhook_url
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      notify_email, notify_email_enabled, notify_webhook_url, notify_webhook_secret
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     botId,
     req.user.id,
@@ -293,7 +207,8 @@ router.post('/', (req, res) => {
     JSON.stringify(allowedDomains),
     notifyEmail,
     notifyEmailEnabled ? 1 : 0,
-    notifyWebhookResult.value
+    notifyWebhookResult.value,
+    randomBytes(32).toString('hex')
   );
 
   const created = db.prepare('SELECT * FROM bots WHERE id = ?').get(botId);
@@ -423,6 +338,22 @@ router.patch('/:botId', (req, res) => {
   return res.json({ bot: serializeBot(updated) });
 });
 
+// Regenerate the per-bot webhook signing secret (owner only)
+router.post('/:botId/notifications/regenerate-secret', (req, res) => {
+  const existing = getOwnedBot(req.params.botId, req.user.id);
+  if (!existing) return res.status(404).json({ error: 'Bot not found.' });
+
+  const db = getDb();
+  db.prepare(`
+    UPDATE bots
+    SET notify_webhook_secret = ?, updated_at = datetime('now')
+    WHERE id = ? AND user_id = ?
+  `).run(randomBytes(32).toString('hex'), existing.id, req.user.id);
+
+  const updated = db.prepare('SELECT * FROM bots WHERE id = ?').get(existing.id);
+  return res.json({ bot: serializeBot(updated) });
+});
+
 // Delete a bot
 router.delete('/:botId', (req, res) => {
   const existing = getOwnedBot(req.params.botId, req.user.id);
@@ -526,7 +457,7 @@ router.post('/:botId/import-url', async (req, res) => {
 
     while (true) {
       // Re-validate protocol, hostname, and every resolved IP on each hop.
-      const hopError = await validateImportUrl(currentUrl);
+      const hopError = await validatePublicHttpUrl(currentUrl);
       if (hopError) {
         return res.status(400).json({ error: hopError });
       }

@@ -6,6 +6,7 @@ import { buildSystemPrompt, sanitizeMessages, UNANSWERED_MARKER } from '../ai/pr
 import { botCorsMiddleware } from '../middleware/botCors.js';
 import { chatBotRateLimiter, chatIpRateLimiter, chatDailyCapLimiter } from '../middleware/rateLimit.js';
 import { buildConversationUrl, sendLeadEmailNotification } from '../notifications/email.js';
+import { buildWebhookPayload, deliverWebhook } from '../notifications/webhook.js';
 
 const router = express.Router();
 
@@ -243,7 +244,8 @@ router.post('/widget/:botId/leads', botCorsMiddleware, chatIpRateLimiter, async 
   const db = getDb();
   const bot = db
     .prepare(`
-      SELECT b.id, b.business_name, b.notify_email, b.notify_email_enabled, u.email AS owner_email
+      SELECT b.id, b.business_name, b.notify_email, b.notify_email_enabled,
+             b.notify_webhook_url, b.notify_webhook_secret, u.email AS owner_email
       FROM bots b
       JOIN users u ON u.id = b.user_id
       WHERE b.id = ?
@@ -271,19 +273,35 @@ router.post('/widget/:botId/leads', botCorsMiddleware, chatIpRateLimiter, async 
   const conversationUrl = buildConversationUrl({ botId, conversationId });
   const emailEnabled =
     bot.notify_email_enabled === undefined ? true : Boolean(bot.notify_email_enabled);
+  const emailLead = {
+    id: leadRow.id,
+    name: leadRow.name,
+    email: leadRow.email,
+    message: leadRow.message,
+    conversationId: leadRow.conversation_id,
+    createdAt: leadRow.created_at,
+  };
+
   if (emailEnabled) {
     await sendLeadEmailNotification({
       bot: { id: bot.id, businessName: bot.business_name },
-      lead: {
-        id: leadRow.id,
-        name: leadRow.name,
-        email: leadRow.email,
-        message: leadRow.message,
-        conversationId: leadRow.conversation_id,
-        createdAt: leadRow.created_at,
-      },
+      lead: emailLead,
       conversationUrl,
       to: bot.notify_email || bot.owner_email,
+    });
+  }
+
+  if (bot.notify_webhook_url) {
+    await deliverWebhook({
+      url: bot.notify_webhook_url,
+      secret: bot.notify_webhook_secret,
+      payload: buildWebhookPayload({
+        event: 'lead.created',
+        botId: bot.id,
+        lead: emailLead,
+        conversationUrl,
+        createdAt: new Date().toISOString(),
+      }),
     });
   }
 

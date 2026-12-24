@@ -36,6 +36,7 @@ export default function DashboardPage() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newBusinessName, setNewBusinessName] = useState('');
   const [creating, setCreating] = useState(false);
+  const [regeneratingSecret, setRegeneratingSecret] = useState(false);
 
   async function loadBots(preferredId = null) {
     setLoadingBots(true);
@@ -119,6 +120,38 @@ export default function DashboardPage() {
       setErrorMsg(err.message);
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function regenerateWebhookSecret() {
+    if (!draftBot) return;
+    const confirmed = window.confirm(
+      'Regenerate the webhook signing secret? Deliveries signed with the old secret will fail immediately.'
+    );
+    if (!confirmed) return;
+    setRegeneratingSecret(true);
+    setErrorMsg('');
+    setStatusMsg('');
+    try {
+      const data = await apiRequest(`/api/bots/${draftBot.id}/notifications/regenerate-secret`, {
+        method: 'POST',
+      });
+      setDraftBot((prev) =>
+        prev && prev.id === data.bot.id
+          ? { ...prev, notifyWebhookSecret: data.bot.notifyWebhookSecret }
+          : data.bot
+      );
+      setBots((prev) =>
+        prev.map((b) =>
+          b.id === data.bot.id ? { ...b, notifyWebhookSecret: data.bot.notifyWebhookSecret } : b
+        )
+      );
+      setStatusMsg('Webhook signing secret regenerated.');
+      setTimeout(() => setStatusMsg(''), 2500);
+    } catch (err) {
+      setErrorMsg(err.message);
+    } finally {
+      setRegeneratingSecret(false);
     }
   }
 
@@ -217,6 +250,8 @@ export default function DashboardPage() {
                   onDraftChange={setDraftBot}
                   onSave={saveDraftBot}
                   saving={saving}
+                  onRegenerateWebhookSecret={regenerateWebhookSecret}
+                  regeneratingSecret={regeneratingSecret}
                 />
               </div>
               <div className="xl:col-span-5 xl:sticky xl:top-20">
