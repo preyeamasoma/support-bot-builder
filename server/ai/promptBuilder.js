@@ -20,6 +20,32 @@ function neutralizeSectionTags(text = '') {
 }
 
 const CORE_FACT_RE = /\b(hours?|open(ing)?|closed|address|location|directions?|phone|tel|email|contact|website)\b/i;
+const DEFAULT_KB_FULL_CONTEXT_CHARS = 24000;
+const RETRIEVAL_TOP_ITEMS = 10;
+
+function getKbFullContextChars() {
+  const raw = process.env.KB_FULL_CONTEXT_CHARS;
+  if (raw === undefined || raw === '') return DEFAULT_KB_FULL_CONTEXT_CHARS;
+  const value = Number(raw);
+  return Number.isFinite(value) && value >= 0 ? value : DEFAULT_KB_FULL_CONTEXT_CHARS;
+}
+
+function keywordsToText(keywords) {
+  return Array.isArray(keywords) ? keywords.join(', ') : String(keywords || '').trim();
+}
+
+function knowledgeCharacterCount(bot, faqs) {
+  const infoChars = String(bot.businessInfo || '').trim().length;
+  const faqChars = faqs.reduce(
+    (total, faq) =>
+      total +
+      String(faq.question || '').length +
+      String(faq.answer || '').length +
+      keywordsToText(faq.keywords).length,
+    0
+  );
+  return infoChars + faqChars;
+}
 
 function splitInfoBlocks(businessInfo = '') {
   const trimmed = String(businessInfo || '').trim();
@@ -42,15 +68,15 @@ function splitInfoBlocks(businessInfo = '') {
 }
 
 /**
- * Extracts pinned core business facts (name, hours, contact/location) and
- * selects the top 5-8 most relevant FAQ/info items when the KB is >= 15 items.
- * Falls back to the full KB when under 15 total items.
+ * Selects the knowledge sent to the model. Under KB_FULL_CONTEXT_CHARS (env,
+ * default 24000) the whole knowledge base is included. Above the budget the
+ * always-pinned core facts plus the top 10 matcher items are used.
  */
 export function selectRelevantKnowledge(
   bot,
   faqs = [],
   query = '',
-  { maxItems = 7, smallKbThreshold = 15 } = {}
+  { maxItems = RETRIEVAL_TOP_ITEMS, kbFullContextChars } = {}
 ) {
   const infoBlocks = splitInfoBlocks(bot.businessInfo);
   const coreLines = [
@@ -60,10 +86,12 @@ export function selectRelevantKnowledge(
   ].filter(Boolean);
 
   const coreFacts = [...new Set(coreLines)].join('\n').slice(0, 1200);
-  const totalItems = faqs.length + infoBlocks.length;
+  const budget =
+    kbFullContextChars !== undefined && Number.isFinite(Number(kbFullContextChars))
+      ? Number(kbFullContextChars)
+      : getKbFullContextChars();
 
-  // Small KB fallback: keep full knowledge base
-  if (totalItems < smallKbThreshold || !query.trim()) {
+  if (knowledgeCharacterCount(bot, faqs) <= budget) {
     return {
       coreFacts,
       businessInfo: bot.businessInfo?.trim() || '',
@@ -88,7 +116,7 @@ export function selectRelevantKnowledge(
           }
         : { text: candidate.block }
     ),
-    { limit: Math.max(5, Math.min(8, maxItems)) }
+    { limit: maxItems }
   );
   const picked = ranked.map((result) => candidates[result.index]);
 
@@ -115,9 +143,7 @@ export function buildSystemPrompt(bot, faqs = [], options = {}) {
     knowledge.faqs.length > 0
       ? knowledge.faqs
           .map((f, i) => {
-            const rawKeywords = Array.isArray(f.keywords)
-              ? f.keywords.join(', ')
-              : String(f.keywords || '').trim();
+            const rawKeywords = keywordsToText(f.keywords);
             const keywordLine = rawKeywords
               ? `\nKeywords: ${neutralizeSectionTags(rawKeywords)}`
               : '';
