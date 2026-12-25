@@ -73,7 +73,7 @@ function loadDemoBotAndFaqs() {
       if (row) {
         const bot = serializeBot(row);
         const faqs = db
-          .prepare('SELECT question, answer FROM faqs WHERE bot_id = ? ORDER BY sort_order ASC')
+          .prepare('SELECT question, answer, keywords FROM faqs WHERE bot_id = ? ORDER BY sort_order ASC')
           .all(bot.id);
         return { bot, faqs, source: 'database' };
       }
