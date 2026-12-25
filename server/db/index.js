@@ -32,6 +32,7 @@ export function getDb() {
     dbInstance.exec('ALTER TABLE messages ADD COLUMN resolved_at TEXT');
   }
 
+  ensureColumn(dbInstance, 'faqs', 'keywords', 'TEXT');
   ensureColumn(dbInstance, 'bots', 'notify_email', "TEXT NOT NULL DEFAULT ''");
   ensureColumn(dbInstance, 'bots', 'notify_email_enabled', 'INTEGER NOT NULL DEFAULT 1');
   ensureColumn(dbInstance, 'bots', 'notify_webhook_url', "TEXT NOT NULL DEFAULT ''");

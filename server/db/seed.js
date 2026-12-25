@@ -115,11 +115,14 @@ export function seedDatabase({ forceReset = false } = {}) {
     );
 
     const insertFaq = db.prepare(`
-      INSERT INTO faqs (id, bot_id, question, answer, sort_order)
-      VALUES (?, ?, ?, ?, ?)
+      INSERT INTO faqs (id, bot_id, question, answer, keywords, sort_order)
+      VALUES (?, ?, ?, ?, ?, ?)
     `);
     demo.faqs.forEach((faq, idx) => {
-      insertFaq.run(uuidv4(), botId, faq.question, faq.answer, idx);
+      const keywords = Array.isArray(faq.keywords)
+        ? faq.keywords.map((keyword) => String(keyword || '').trim()).filter(Boolean).join(', ')
+        : String(faq.keywords || '').trim();
+      insertFaq.run(uuidv4(), botId, faq.question, faq.answer, keywords || null, idx);
     });
 
     // Seed two realistic sample conversations so Analytics and Conversations aren't empty

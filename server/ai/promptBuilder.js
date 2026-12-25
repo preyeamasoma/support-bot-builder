@@ -146,10 +146,15 @@ export function buildSystemPrompt(bot, faqs = [], options = {}) {
   const faqBlock =
     knowledge.faqs.length > 0
       ? knowledge.faqs
-          .map(
-            (f, i) =>
-              `Q${i + 1}: ${neutralizeSectionTags(f.question)}\nA${i + 1}: ${neutralizeSectionTags(f.answer)}`
-          )
+          .map((f, i) => {
+            const rawKeywords = Array.isArray(f.keywords)
+              ? f.keywords.join(', ')
+              : String(f.keywords || '').trim();
+            const keywordLine = rawKeywords
+              ? `\nKeywords: ${neutralizeSectionTags(rawKeywords)}`
+              : '';
+            return `Q${i + 1}: ${neutralizeSectionTags(f.question)}${keywordLine}\nA${i + 1}: ${neutralizeSectionTags(f.answer)}`;
+          })
           .join('\n\n')
       : 'No matching FAQs provided.';
 
