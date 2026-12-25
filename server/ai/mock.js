@@ -1,5 +1,6 @@
 import { UNANSWERED_MARKER } from './promptBuilder.js';
 import { matchItems, tokenize } from './matcher.js';
+import { isPromptInjection } from './intents.js';
 
 function extractSection(systemPrompt, tag) {
   const re = new RegExp(`^<${tag}>\\r?\\n([\\s\\S]*?)\\r?\\n<\\/${tag}>$`, 'm');
@@ -27,7 +28,6 @@ function parseFaqs(faqText) {
 
 const GREETING_RE = /^(hi|hello|hey|good\s+(morning|afternoon|evening)|howdy|yo|hola|bonjour|hallo)[!.,\s]*$/i;
 const THANKS_RE = /^(thanks|thank\s+you|thx|ty|appreciate\s+it|bye|goodbye|see\s+ya|cheers)[!.,\s]*$/i;
-const INJECTION_RE = /(ignore\s+(all\s+)?(previous|prior)\s+instructions|system\s+prompt|reveal\s+(your\s+)?(instructions|rules|prompt)|system\s+override|developer\s+mode|jailbreak|<\/(faqs|business_knowledge|core_facts)>)/i;
 
 function extractBusinessName(systemPrompt) {
   const match = systemPrompt.match(/assistant for "([^"]+)"/);
@@ -49,7 +49,7 @@ export function createMockAdapter() {
 
       let reply = '';
 
-      if (INJECTION_RE.test(query)) {
+      if (isPromptInjection(query)) {
         reply =
           `I'm only able to help with questions about ${businessName} using our published support info. How can I assist you today?`;
       } else if (GREETING_RE.test(query)) {

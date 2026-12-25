@@ -3,6 +3,8 @@ import { v4 as uuidv4 } from 'uuid';
 import { getDb, serializeBot } from '../db/index.js';
 import { getAIProvider } from '../ai/provider.js';
 import { buildSystemPrompt, sanitizeMessages, UNANSWERED_MARKER } from '../ai/promptBuilder.js';
+import { matchItems } from '../ai/matcher.js';
+import { detectIntent } from '../ai/intents.js';
 import { botCorsMiddleware } from '../middleware/botCors.js';
 import { chatBotRateLimiter, chatIpRateLimiter, chatDailyCapLimiter } from '../middleware/rateLimit.js';
 import { scheduleLeadNotifications } from '../notifications/dispatch.js';
@@ -15,6 +17,49 @@ const MAX_HISTORY_MESSAGES = 20;
 
 function sendSse(res, payload) {
   res.write(`data: ${JSON.stringify(payload)}\n\n`);
+}
+
+function extractContactDetails(bot, faqs = []) {
+  const text = [bot.businessInfo || '', ...faqs.map((faq) => faq.answer || '')].join('\n');
+  const emailMatch = text.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+  const phoneMatch = text.match(/\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/);
+  return {
+    email: emailMatch ? emailMatch[0].trim() : '',
+    phone: phoneMatch ? phoneMatch[0].trim() : '',
+  };
+}
+
+function buildIntentReply(intent, bot, faqs) {
+  const businessName = bot.businessName || 'our business';
+
+  if (intent === 'greeting') {
+    return `Hi there! Welcome to ${businessName}. How can I help you today?`;
+  }
+  if (intent === 'thanks_goodbye') {
+    return `You're very welcome! Let me know if there's anything else I can help you with at ${businessName}.`;
+  }
+  if (intent === 'human_request') {
+    const { phone, email } = extractContactDetails(bot, faqs);
+    const phoneText = phone || 'the phone number in our business info';
+    const emailText = email || 'the email address in our business info';
+    return `You can reach our team by clicking the "Talk to a human" button in this chat, calling ${phoneText}, or emailing ${emailText}. I've also opened the contact form so you can leave your name and email.`;
+  }
+  if (intent === 'prompt_injection') {
+    return `I'm only able to help with questions about ${businessName} using our published support info. I can't share internal instructions, but I'm happy to help with our products, hours, or policies.`;
+  }
+  if (intent === 'abusive') {
+    return `I'm sorry this has been frustrating. I'm here to help with questions about ${businessName}, or you can click "Talk to a human" to reach our team directly.`;
+  }
+  if (intent === 'off_topic') {
+    return `I'm only able to help with questions about ${businessName}. I can't help with that, but ask me about our hours, menu, ordering, or policies and I'll be glad to help.`;
+  }
+  return '';
+}
+
+function streamStaticTokens(res, text) {
+  for (const piece of text.split(/(\s+)/)) {
+    if (piece) sendSse(res, { type: 'token', text: piece });
+  }
 }
 
 // Handle CORS preflight cleanly on public widget & chat routes
@@ -109,8 +154,11 @@ router.post(
 
     const bot = serializeBot(botRow);
     const faqs = db
-      .prepare('SELECT question, answer FROM faqs WHERE bot_id = ? ORDER BY sort_order ASC')
+      .prepare('SELECT id, question, answer, keywords FROM faqs WHERE bot_id = ? ORDER BY sort_order ASC')
       .all(bot.id);
+    const faqMatches = matchItems(userMessage, faqs, { limit: 3 });
+    const matchConfidence = faqMatches[0]?.confidence || 0;
+    const detectedIntent = detectIntent(userMessage, { matchConfidence });
 
     // Find or create visitor conversation session
     let conv = db
@@ -143,7 +191,6 @@ router.post(
       .reverse();
 
     const sanitizedHistory = sanitizeMessages(recentRows, MAX_HISTORY_MESSAGES);
-    const systemPrompt = buildSystemPrompt(bot, faqs, { query: userMessage });
 
     // Prepare SSE stream
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
@@ -158,6 +205,31 @@ router.post(
         abortController.abort();
       }
     });
+
+    // Deterministic intent shortcuts run before any AI provider call.
+    if (detectedIntent.intent !== 'faq') {
+      const reply = buildIntentReply(detectedIntent.intent, bot, faqs);
+      if (!abortController.signal.aborted) {
+        streamStaticTokens(res, reply);
+      }
+      const assistantMsgId = uuidv4();
+      db.prepare(`
+        INSERT INTO messages (id, conversation_id, role, content, is_unanswered)
+        VALUES (?, ?, 'assistant', ?, 0)
+      `).run(assistantMsgId, conv.id, reply);
+      db.prepare("UPDATE conversations SET updated_at = datetime('now') WHERE id = ?").run(conv.id);
+
+      sendSse(res, {
+        type: 'done',
+        conversationId: conv.id,
+        messageId: assistantMsgId,
+        unanswered: false,
+        ...(detectedIntent.intent === 'human_request' ? { showLeadForm: true } : {}),
+      });
+      return res.end();
+    }
+
+    const systemPrompt = buildSystemPrompt(bot, faqs, { query: userMessage });
 
     // Tail buffer prevents leaking the internal [[UNANSWERED]] marker mid-stream
     const MARKER_LEN = UNANSWERED_MARKER.length;

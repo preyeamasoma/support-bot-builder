@@ -366,6 +366,9 @@ export async function mountSupportWidget({
           assistantMsg.pending = false;
           assistantMsg.unanswered = Boolean(meta?.unanswered);
           renderMessages();
+          if (meta?.showLeadForm) {
+            setHandoffMode(true);
+          }
         },
         onError(err) {
           assistantMsg.pending = false;
