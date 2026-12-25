@@ -44,14 +44,17 @@ Small businesses often answer the same questions by hand and cannot staff a supp
 **Chat widget**
 - Embeds on any site with one `<script>` tag: `<script src="https://your-api.example.com/widget.js" data-bot-id="YOUR_BOT_ID" async></script>` (optional `data-api-base` overrides the API origin).
 - Renders in a Shadow DOM with a responsive panel (mobile breakpoint at 480px), launcher button, and per-bot branding: business name, logo URL, brand color, and greeting.
-- Streams replies token by token over SSE, shows configurable quick replies, and supports a "Talk to a human" form that submits a lead.
+- Streams replies token by token over SSE, shows configurable quick replies, and supports a "Talk to a human" form that submits a lead. Asking for a human opens the lead form automatically.
 - Keeps a random visitor session ID in `localStorage` and restores the conversation transcript, including unanswered flags, from the server on return.
 - Keyboard and screen-reader basics: dialog role/label, `aria-live` messages, visible focus styles, and Escape to close and return focus to the launcher.
 
 **AI answers and knowledge base**
-- Grounded system prompt built from core business facts, free-text business info, and FAQs, with three tone options (`friendly`, `professional`, `casual`).
-- Provider factory for `claude`, `openai`, and an offline `mock` adapter that matches visitor questions against FAQ/business-info keywords without an API key.
-- When total knowledge items reach 15 or more, selects the top 5–8 FAQ/info items by token overlap; smaller knowledge bases are sent in full. Core facts (name, summary, and blocks mentioning hours/open/closed, address/location/directions, phone, email, contact, or website) stay pinned.
+- Grounded system prompt built from core business facts, free-text business info, and FAQs, with three tone options (`friendly`, `professional`, `casual`) and rules for multi-part questions, severe allergies, live status, and explicit "we don't offer" answers.
+- Optional comma-separated FAQ `keywords` (alternative wordings) are stored via the FAQ API and dashboard editor, shown in the prompt, and used during retrieval.
+- Shared lexical matcher (`server/ai/matcher.js`) normalizes slang and abbreviations, expands synonyms, applies light stemming, tolerates small typos (1 edit for 5+ letters, 2 for 9+), weights keyword/question/answer fields with IDF, and returns a 0–1 confidence.
+- Knowledge budget: `KB_FULL_CONTEXT_CHARS` (default 24,000 characters) sends the whole knowledge base when it fits; above the budget, pinned core facts plus the top 10 matcher items are sent. Core facts cover the name, summary, and blocks mentioning hours/open/closed, address/location/directions, phone, email, contact, or website.
+- Deterministic intent shortcuts (`server/ai/intents.js`) handle greetings, thanks/goodbye, human requests, off-topic questions when FAQ match confidence is below `0.38`, prompt injection, and abusive messages before any AI call.
+- Provider factory for `claude`, `openai`, and an offline `mock` adapter that uses the shared matcher without an API key.
 - If the model cannot answer from the provided knowledge, it appends the internal `[[UNANSWERED]]` marker; the server strips it from the stream and marks the assistant message as unanswered.
 - URL import fetches a public text page, strips scripts/styles/tags, and appends up to 6,000 extracted characters to Business Info (not auto-saved).
 - FAQ add, edit, and delete in the dashboard.
@@ -64,7 +67,7 @@ Small businesses often answer the same questions by hand and cannot staff a supp
 - Conversations tab lists sessions with message and unanswered counts and shows full transcripts.
 - Unanswered tab groups similar unresolved questions by token overlap and lets the owner save an FAQ answer that resolves all matching messages in one action.
 - Leads tab lists handoff requests with name, email, message, and submission time.
-- Analytics shows total conversations, total messages, unanswered count, leads count, and messages per day for the last 14 days.
+- Analytics shows total conversations, total messages, unanswered count, leads count, messages per day for the last 14 days, and top visitor topics from stored deterministic `messages.intent` tags (no extra AI calls).
 - Optional demo notice and "Fill demo credentials" button on the login page when built with `VITE_DEMO_MODE=true`; API base comes from `VITE_API_BASE`.
 
 **Demo and deployment**
@@ -95,7 +98,7 @@ flowchart LR
 
 **Dashboard.** `client/` is React 19 with Vite, React Router, and Tailwind CSS. JWTs are kept in `localStorage` and attached as Bearer tokens; all API calls go through `client/src/api/client.js`, which prefixes `VITE_API_BASE`. `DashboardPage.jsx` switches between the settings, knowledge, embed, conversations, unanswered, leads, and analytics views. `client/vercel.json` rewrites all paths to `/index.html` for client-side routing.
 
-**AI adapter layer.** `server/ai/provider.js` selects an adapter from `AI_PROVIDER`. The Claude and OpenAI adapters stream SDK responses and expose the same `streamChat({ systemPrompt, messages, onToken, signal })` shape; the mock adapter streams keyword-matched answers offline for tests and key-free demos. `server/ai/promptBuilder.js` builds the grounded system prompt and selects relevant knowledge; `server/routes/chat.js` handles the stream, marker stripping, persistence, and client-disconnect aborts.
+**AI adapter layer.** `server/ai/provider.js` selects an adapter from `AI_PROVIDER`. The Claude and OpenAI adapters stream SDK responses and expose the same `streamChat({ systemPrompt, messages, onToken, signal })` shape; the mock adapter streams shared-matcher answers offline for tests and key-free demos. `server/ai/matcher.js` powers retrieval and mock matching; `server/ai/intents.js` provides deterministic intent patterns and the low-confidence gate; `server/ai/promptBuilder.js` builds the grounded system prompt and selects knowledge under the character budget; `server/routes/chat.js` runs intent shortcuts, streams replies, tags visitor topics, strips markers, persists messages, and handles disconnects.
 
 ## Engineering decisions
 
@@ -105,8 +108,9 @@ flowchart LR
 - **Rate limits and daily caps.** `express-rate-limit` enforces per-IP limits (default 30/min) and per-bot+IP limits (default 200/min) so one visitor cannot lock out others. In-memory counters cap daily messages per session (default 100) and per bot (default 2,000), reset on UTC day rollover. Demo mode clamps those caps to 30 and 500 and drops `max_tokens` from 600 to 200. Auth endpoints have their own per-IP limit (14 attempts per 15 minutes by default). Message input is capped at 1,500 characters and JSON bodies at 256 KB.
 - **SSRF protection on URL import.** Import accepts only `http:`/`https:`, rejects `localhost`, `.localhost`, `.local`, `.internal`, and private/reserved IPv4 and IPv6 ranges (including loopback, link-local, RFC 1918, CGNAT, documentation, multicast, IPv6 unique-local, IPv4-mapped, Teredo, 6to4, and NAT64), resolves DNS and rejects any private address, follows redirects manually (max 3) with full revalidation on every hop, times out at 10 seconds, accepts only `text/*`, reads at most 512 KB, and keeps 6,000 extracted characters.
 - **Tenant isolation checks.** Bot, FAQ, conversation, lead, unanswered, and analytics routes sit behind JWT auth. Every lookup goes through `getOwnedBot(botId, userId)` or an equivalent `bot_id`/ownership check and returns `404` for another user's bot; FAQ edits, conversation lookups, unanswered resolution, and analytics all scope their SQL to the owned bot.
-- **Provider adapter pattern.** Claude, OpenAI, and mock share one streaming adapter contract behind `getAIProvider()`. The mock adapter parses the prompt's FAQ and knowledge sections and streams matched text in chunks, so the full API and test suite run offline with no API key; switching to a real provider is an env change plus an API key.
-- **Prompt structure and injection mitigation.** The system prompt places strict, non-negotiable grounding rules before three tagged sections (`<core_facts>`, `<business_knowledge>`, `<faqs>`). It tells the model to answer only from those facts, ask one clarifying question when ambiguous, mirror the visitor's language, and append `[[UNANSWERED]]` when knowledge is missing. Business text is stripped of reserved section tags, visitor messages are treated as untrusted data, and history is filtered to `user`/`assistant` roles, trimmed, and capped at 20 recent messages. These are mitigations, not a guarantee against prompt injection.
+- **Provider adapter pattern.** Claude, OpenAI, and mock share one streaming adapter contract behind `getAIProvider()`. The mock adapter parses the prompt's FAQ and knowledge sections and streams shared-matcher results in chunks, so the full API and test suite run offline with no API key; switching to a real provider is an env change plus an API key. Deterministic intent shortcuts run in the chat route for every provider.
+- **Lexical matching, not embeddings.** The shared matcher is fully offline and deterministic: it normalizes slang/abbreviations, expands a small synonym map alongside original stems, light-stems plurals/endings, allows small edit distances, weights fields by IDF, and adds a phrase bonus. Its 0–1 confidence gates off-topic routing. Measured offline on the demo set, the target FAQ is in the top 3 for 91.2% of A/N questions and 87.7% of H questions stay below the 0.38 confidence threshold; `server/test/retrieval.test.mjs` enforces floors just under those rates.
+- **Prompt structure and injection mitigation.** The system prompt places strict, non-negotiable grounding rules before three tagged sections (`<core_facts>`, `<business_knowledge>`, `<faqs>`). It tells the model to answer only from those facts, ask one clarifying question when ambiguous, mirror the visitor's language, append `[[UNANSWERED]]` when knowledge is missing, and handle multi-part, allergy, live-status, and explicit "not offered" questions carefully. Business text is stripped of reserved section tags, visitor messages are treated as untrusted data, and history is filtered to `user`/`assistant` roles, trimmed, and capped at 20 recent messages. These are mitigations, not a guarantee against prompt injection.
 - **SQLite for the MVP, Postgres later.** `better-sqlite3` needs no external service, keeps local setup and demo deployment to one file, and suits a single-instance MVP. The connection lives behind `getDb()`, but SQL is currently written directly in route handlers and `server/db/`, so a Postgres move means porting those queries to `pg` (or an ORM), making handlers async, and moving rate-limit/daily-cap counters to a shared store for multiple instances.
 
 ## Security notes
@@ -144,8 +148,8 @@ flowchart LR
 
 - **Postgres and shared limits:** port queries from `better-sqlite3` to Postgres, add pooling/migrations, and move rate-limit and daily-cap counters to a shared store (e.g. Redis or Postgres) for multi-instance scaling.
 - **Lead notifications:** send email, webhook, or Slack alerts when a visitor submits a "Talk to a human" request; currently leads are stored and listed only.
-- **Deeper analytics:** the current analytics view covers totals and a 14-day message chart; add origin/page breakdown, response and resolution metrics, unanswered trends, and CSV export.
-- **Richer knowledge ingestion:** PDF upload, multi-page crawling, embeddings/vector retrieval for large knowledge bases, and deduplication. Today URL import handles one text page up to 6,000 characters and retrieval is token-overlap ranking.
+- **Deeper analytics:** the current analytics view covers totals, a 14-day message chart, and top deterministic topics; add origin/page breakdown, response and resolution metrics, unanswered trends, and CSV export.
+- **Richer knowledge ingestion:** PDF upload, multi-page crawling, embeddings/vector retrieval for large knowledge bases, and deduplication. Today URL import handles one text page up to 6,000 characters and retrieval is lexical matching, not embeddings.
 - **Billing and plans:** Stripe subscriptions, per-plan message quotas, and usage enforcement.
 - **White-label and asset uploads:** custom domains, logo upload to object storage (S3/R2), and cached widget delivery.
 - **Localization:** the system prompt already asks real models to answer in the visitor's language; localize widget/dashboard strings and add multilingual tests and mock answers.
@@ -157,7 +161,7 @@ flowchart LR
 ```bash
 npm run install:all
 cp .env.example .env   # set JWT_SECRET and AI_PROVIDER (claude, openai, or mock)
-npm run seed
+npm run seed            # or: cd server && npm run seed -- --reset (refresh demo FAQ keywords)
 npm run build:widget
 npm run dev:server     # API, /widget.js, and /demo on http://localhost:4000 by default
 npm run dev:client     # dashboard on http://localhost:5173
@@ -165,6 +169,8 @@ npm run dev:client     # dashboard on http://localhost:5173
 
 See **[docs/SETUP.md](docs/SETUP.md)** for the full guide: environment variables, port/proxy notes, demo mode, the Render + Vercel deployment steps, and the post-deploy checklist.
 
-**Testing:** from `server/`, run `npm test` — 35 server tests run with the mock provider and a temporary SQLite database. CI also builds the widget and dashboard.
+**Evaluation:** from `server/`, `npm run eval` runs the offline bakery demo eval (mock provider, skips the 10 live-only questions) and writes `docs/eval/report.md` with pass rates by type/category/style and failures by intent. `npm run eval -- --live --limit 40 --yes` runs a paid live-provider sample and requires a configured API key; tell the user before running it.
+
+**Testing:** from `server/`, run `npm test` — 67 server tests run with the mock provider and a temporary SQLite database, including matcher, retrieval-threshold, knowledge-budget, and intent-routing coverage. CI also builds the widget and dashboard.
 
 **License:** MIT © 2026 preyeamasoma. See [LICENSE](LICENSE).

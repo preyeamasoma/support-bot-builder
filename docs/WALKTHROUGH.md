@@ -1,6 +1,6 @@
 # Support Bot Builder — Interview Walkthrough
 
-How to explain the codebase without notes: one message end to end, the prompt/marker/FAQ loop, auth and ownership, abuse controls, likely interview questions, and honest weak spots. Line numbers refer to the current working tree.
+How to explain the codebase without notes: one message end to end, the prompt/marker/FAQ loop, auth and ownership, abuse controls, likely interview questions, and honest weak spots. Line numbers refer to the current working tree and may drift as files change.
 
 ## 1. One chat message, start to finish
 
@@ -35,23 +35,25 @@ How to explain the codebase without notes: one message end to end, the prompt/ma
    - `chatDailyCapLimiter` (`:47-73`), attached at `chat.js:88`, which checks/increments UTC-day counters and returns `429` on a daily cap (`:59-68`).
    Details and limits of each are in section 4.
 
-6. **Validate input and load the bot — `server/routes/chat.js:89-112`.**
-   The handler reads `sessionId` trimmed/sliced to 120 chars and `message` trimmed (`:91-92`). It rejects a missing session ID or empty/over-1,500-character message with `400` (`:94-101`; limit constant at `:12`). It calls `getDb()` (`:103`; singleton setup in `server/db/index.js:16-36`, tables in `server/db/schema.sql`), loads the bot (`chat.js:104-107`, `404` if missing), converts the row with `serializeBot()` (`chat.js:109`; `server/db/index.js:47-64`), and loads the bot's FAQs ordered by `sort_order` (`chat.js:110-112`).
+6. **Validate input, load the bot, and classify the message — `server/routes/chat.js`.**
+   The handler reads `sessionId` trimmed/sliced to 120 chars and `message` trimmed. It rejects a missing session ID or empty/over-1,500-character message with `400` (limit constant `MAX_MESSAGE_LENGTH`). It calls `getDb()` (singleton setup in `server/db/index.js`, tables in `server/db/schema.sql`), loads the bot (`404` if missing), converts the row with `serializeBot()`, and loads FAQs with `id, question, answer, keywords` ordered by `sort_order`.
+   It then runs the shared matcher (`matchItems(userMessage, faqs, { limit: 3 })`) to get the top confidence and calls `detectIntent(userMessage, { matchConfidence })` from `server/ai/intents.js`. The stored `messageTopic` is the detected intent when it is not `faq`, else the matched FAQ id when confidence is at least `LOW_MATCH_CONFIDENCE` (`0.38`), else `faq`.
 
-7. **Find or create the conversation and save the user message — `server/routes/chat.js:114-136`.**
-   It looks up a conversation by `(bot_id, visitor_session_id)` (`:115-117`). If none exists, it creates a UUID conversation with the request `Origin` header (`:119-127`). It inserts the visitor message with `role = 'user'`, `is_unanswered = 0` (`:129-134`), and touches `conversations.updated_at` (`:136`). Tables are defined in `server/db/schema.sql:38-58`.
+7. **Find or create the conversation and save the user message — `server/routes/chat.js`.**
+   It looks up a conversation by `(bot_id, visitor_session_id)`. If none exists, it creates a UUID conversation with the request `Origin` header. It inserts the visitor message with `role = 'user'`, `intent = messageTopic`, `is_unanswered = 0`, and touches `conversations.updated_at`. Tables and idempotent column migrations for `faqs.keywords` and `messages.intent` live in `server/db/schema.sql` and `server/db/index.js`.
 
-8. **Assemble safe history and the grounded prompt — `server/routes/chat.js:138-145`.**
-   It selects the 20 most recent messages for the conversation, including the just-inserted user message (`chat.js:139-142`), and passes them to `sanitizeMessages(recentRows, 20)` from `server/ai/promptBuilder.js:195-204` (`chat.js:144`). It then calls `buildSystemPrompt(bot, faqs, { query: userMessage })` (`chat.js:145`; `promptBuilder.js:142-189`). Prompt construction is detailed in section 2.
+8. **Assemble safe history and the grounded prompt — `server/routes/chat.js`.**
+   It selects the 20 most recent messages for the conversation, including the just-inserted user message, and passes them to `sanitizeMessages(recentRows, 20)` from `server/ai/promptBuilder.js`. For FAQ-intent messages it calls `buildSystemPrompt(bot, faqs, { query: userMessage })`. Prompt construction is detailed in section 2.
 
-9. **Start the SSE response and wire cancellation — `server/routes/chat.js:147-159`.**
-   It sets `Content-Type: text/event-stream; charset=utf-8`, `Cache-Control: no-cache, no-transform`, `Connection: keep-alive`, and `X-Accel-Buffering: no`, then flushes headers (`:148-152`). It creates an `AbortController` and aborts it if the request closes before the response ends (`:154-159`). `sendSse()` (`:15-17`) writes each payload as `data: ${JSON.stringify(payload)}\n\n`.
+9. **Start the SSE response and wire cancellation — `server/routes/chat.js`.**
+   It sets `Content-Type: text/event-stream; charset=utf-8`, `Cache-Control: no-cache, no-transform`, `Connection: keep-alive`, and `X-Accel-Buffering: no`, then flushes headers. It creates an `AbortController` and aborts it if the request closes before the response ends. `sendSse()` writes each payload as `data: ${JSON.stringify(payload)}\n\n`.
 
-10. **Select the AI provider and stream tokens — `server/routes/chat.js:161-184`.**
-    The marker tail buffer is initialized with `MARKER_LEN = UNANSWERED_MARKER.length` (`:161-164`). `getAIProvider()` (`chat.js:167`; factory in `server/ai/provider.js:10-26`) chooses an adapter from `config.aiProvider`: `claude`/`anthropic` → `createClaudeAdapter()` (`server/ai/claude.js:4-32`), `openai` → `createOpenAIAdapter()` (`server/ai/openai.js:4-36`), `mock` → `createMockAdapter()` (`server/ai/mock.js:66-142`). `chat.js:168-184` awaits `provider.streamChat({ systemPrompt, messages: sanitizedHistory, signal, onToken })`.
+10. **Run deterministic shortcuts, otherwise select the AI provider and stream tokens — `server/routes/chat.js`.**
+    If `detectedIntent.intent !== 'faq'`, the handler builds a static reply with `buildIntentReply()` (`greeting`, `thanks_goodbye`, `human_request`, `prompt_injection`, `abusive`, or `off_topic`), streams it as SSE token events, stores the assistant message with `is_unanswered = 0`, and ends with a `done` event. No AI call is made. A `human_request` done event also includes `showLeadForm: true`.
+    For FAQ-intent messages the marker tail buffer is initialized with `MARKER_LEN = UNANSWERED_MARKER.length`. `getAIProvider()` (factory in `server/ai/provider.js`) chooses an adapter from `config.aiProvider`: `claude`/`anthropic` → `createClaudeAdapter()` (`server/ai/claude.js`), `openai` → `createOpenAIAdapter()` (`server/ai/openai.js`), `mock` → `createMockAdapter()` (`server/ai/mock.js`). The handler awaits `provider.streamChat({ systemPrompt, messages: sanitizedHistory, signal, onToken })`.
     - **Claude:** `streamChat()` (`server/ai/claude.js:13-30`) calls `client.messages.stream()` with model, `max_tokens: config.maxTokens`, temperature `0.2`, the system prompt, and mapped messages (`:14-23`), then forwards `text_delta` chunks to `onToken()` (`:25-29`).
     - **OpenAI:** `streamChat()` (`server/ai/openai.js:13-34`) calls `client.chat.completions.create()` with `stream: true`, `max_tokens: config.maxTokens`, temperature `0.2`, and a `system` message followed by history (`:14-26`), then forwards delta content to `onToken()` (`:28-33`).
-    - **Mock:** `streamChat()` (`server/ai/mock.js:69-140`) finds the last user message (`:70-71`), extracts the business name from the prompt (`:72`; `:34-37`), checks injection/greeting/thanks regexes (`:76-82`; regexes at `:30-32`), parses `<faqs>`, `<core_facts>`, and `<business_knowledge>` from the prompt (`:84-86`; `extractSection()` `:3-7`, `parseFaqs()` `:9-20`), scores FAQ and info lines by token overlap (`:87-131`; `tokenize()` `:39-45`, `countMatches()` `:47-59`), streams the reply split on whitespace with a 15 ms delay and stops if `signal.aborted` (`:134-139`). If nothing matches, it uses a fallback message ending in `[[UNANSWERED]]` (`:129`).
+    - **Mock:** `streamChat()` (`server/ai/mock.js`) finds the last user message, extracts the business name from the prompt, checks the shared `isPromptInjection()` helper plus greeting/thanks regexes, parses `<faqs>` (including optional `Keywords:` lines), `<core_facts>`, and `<business_knowledge>` from the prompt, scores FAQs and info lines with the shared matcher (`server/ai/matcher.js`), streams the reply split on whitespace with a 15 ms delay, and stops if `signal.aborted`. If nothing matches, it uses a fallback message ending in `[[UNANSWERED]]`.
     Each `onToken(chunk)` callback (`server/routes/chat.js:172-183`) appends the chunk to `fullRawResponse` and `tailBuffer`. When `tailBuffer` exceeds the marker length, it emits everything except the last `MARKER_LEN` characters as a `token` SSE event (`:176-182`).
 
 11. **Each streamed token reaches the bubble — `widget/src/api.js` and `widget/src/ui.js`.**
@@ -60,14 +62,20 @@ How to explain the codebase without notes: one message end to end, the prompt/ma
 12. **Finish the stream, decide "unanswered," save the reply, and send `done` — `server/routes/chat.js:186-210`.**
     Once `streamChat()` resolves, the handler checks whether the full raw response contains `[[UNANSWERED]]` (`:186`), strips markers from the remaining tail and emits any clean tail text (`:187-190`), strips all markers from the full response to get stored content (`:192`), and if non-empty inserts the assistant message with `is_unanswered` set to `1` or `0` (`:195-202`) and updates the conversation timestamp. It then emits `data: {"type":"done","conversationId":...,"messageId":...,"unanswered":...}` (`:204-209`) and ends the response (`:210`).
 
-13. **Widget closes out the turn — `widget/src/api.js:64-65` → `widget/src/ui.js:365-369`.**
-    `onDone(meta)` clears the pending state, sets `assistantMsg.unanswered = Boolean(meta?.unanswered)` (`:365-368`), and rerenders (`:369`). `renderMessages()` adds the inline **"Talk to a human →"** button under any unanswered assistant bubble (`:241-248`). The `finally` block clears `isStreaming`, re-enables the send button, and refocuses the input (`:380-384`).
+13. **Widget closes out the turn — `widget/src/api.js` → `widget/src/ui.js`.**
+    `onDone(meta)` clears the pending state, sets `assistantMsg.unanswered = Boolean(meta?.unanswered)`, rerenders, and opens the handoff form when `meta?.showLeadForm` is true (the deterministic `human_request` shortcut). `renderMessages()` adds the inline **"Talk to a human →"** button under any unanswered assistant bubble. The `finally` block clears `isStreaming`, re-enables the send button, and refocuses the input.
 
 ### Failure and cancellation paths
 
-- Non-2xx chat response: `streamChatMessage()` throws with the server JSON error (`widget/src/api.js:32-35`); `handleSend()` catches it and shows the error text in the assistant bubble (`widget/src/ui.js:376-379`).
-- Provider error after streaming starts: `chat.js` logs it and sends `data: {"type":"error","error":"Sorry, something went wrong. Please try again."}` (`server/routes/chat.js:211-221`); widget `onError` writes the message into the assistant bubble (`widget/src/ui.js:370-374`).
-- Client disconnect: `chat.js:154-159` aborts the `AbortController`; the adapters pass that signal to the SDK (`server/ai/claude.js:22`, `server/ai/openai.js:25`), the mock checks `signal.aborted` per word (`server/ai/mock.js:136`), and the aborted request ends silently (`chat.js:212-214`).
+- Non-2xx chat response: `streamChatMessage()` throws with the server JSON error (`widget/src/api.js`); `handleSend()` catches it and shows the error text in the assistant bubble (`widget/src/ui.js`).
+- Provider error after streaming starts: `chat.js` logs it and sends `data: {"type":"error","error":"Sorry, something went wrong. Please try again."}`; widget `onError` writes the message into the assistant bubble.
+- Client disconnect: `chat.js` aborts the `AbortController`; the adapters pass that signal to the SDK (`server/ai/claude.js`, `server/ai/openai.js`), the mock checks `signal.aborted` per word (`server/ai/mock.js`), and the aborted request ends silently.
+
+### Deterministic intents, topic tags, and top topics
+
+- `server/ai/intents.js` keeps all shortcut patterns in one file. `detectIntent()` checks in order: prompt injection, abusive, human request (skipping "are you a human/AI?" questions so they fall through to AI), off-topic (only when FAQ match confidence is below `LOW_MATCH_CONFIDENCE = 0.38`), greeting, thanks/goodbye, then `faq`.
+- The chat route runs these shortcuts before any provider call, streams static replies over SSE, and emits `done` with `showLeadForm: true` for human requests. `server/test/intents.test.mjs` covers detection, SSE replies, topic tags, lead-form flags, and analytics.
+- Every visitor message stores its topic in nullable `messages.intent`: a shortcut intent, the matched FAQ id when confident enough, or `faq`. `GET /api/bots/:botId/analytics` groups those stored tags (joining `faqs` for readable labels) and returns `topTopics` (`topic`, `label`, `count`); `client/src/components/AnalyticsView.jsx` renders the top topics with no extra AI calls.
 
 ## 2. Prompt construction, the unanswered marker, and turning unknowns into FAQs
 
@@ -77,28 +85,32 @@ How to explain the codebase without notes: one message end to end, the prompt/ma
 
 1. **Tone guidance** comes from `TONE_GUIDANCE` (`:1-5`): `friendly`, `professional`, or `casual`; unknown values fall back to friendly (`:143`).
 2. **Reserved-tag neutralization:** `SECTION_TAG_RE` matches opening or closing `core_facts`, `business_knowledge`, or `faqs` tags (`:9-12`), and `neutralizeSectionTags()` escapes their `<` and `>` (`:14-18`). It is applied to the business name, description, FAQ questions/answers, and info text (`:151`, `:157`, `:161-162`, `:176`, `:180`, `:185`), so imported text cannot forge section boundaries in the prompt.
-3. **Knowledge selection** uses `selectRelevantKnowledge()` (`:80-136`):
-   - `CORE_FACT_RE` (`:29`) picks info blocks mentioning hours/open/closed, address/location/directions, phone/tel, email, contact, or website.
-   - `splitInfoBlocks()` splits `businessInfo` on blank lines; long multi-line paragraphs over 400 characters are split line-by-line (`:39-57`).
-   - Core facts are always built first: `Business Name`, optional `Summary`, and the matching core-fact blocks, deduplicated and capped at 1,200 characters (`:87-93`).
-   - If there are fewer than 15 total items (`faqs.length + infoBlocks.length`) or there is no query, it returns the **full** knowledge base (`:94-104`).
-   - Otherwise it tokenizes the visitor query with stop-word removal (`:31-37`) and scores text (`:59-73`): FAQ questions get weight ×2, FAQ answers ×1, and info blocks ×1, where each exact token hit adds 3× weight and each 4+-character substring hit adds 1× weight (`:107-123`). It sorts by score then original index (`:124`) and picks the top `maxItems` clamped to 5–8; the default is 7 (`:84`, `:125`). Selected FAQs and info blocks are returned as `businessInfo`/`faqs` while core facts stay pinned (`:127-135`).
-4. **Formatting:** FAQs become `Q1: ... / A1: ...` blocks separated by blank lines, or `No matching FAQs provided.` (`:146-154`). Missing business info becomes `No additional business information provided.` (`:156-158`).
-5. **Rules and tagged data:** The prompt opens with the assistant role for the business, summary, and tone, then a block headed `STRICT GROUNDING & SAFETY RULES (NON-NEGOTIABLE):` (`:160-173`) followed by `<core_facts>`, `<business_knowledge>`, and `<faqs>` sections (`:175-186`). The eight rules cover:
-   - answer only from the three tagged sections, never invent prices/policies/hours/etc. (`:166`);
-   - handle greetings/small talk naturally without the marker (`:167`);
-   - reply in the visitor's language (`:168`);
-   - ask one short clarifying question when ambiguous (`:169`);
-   - when knowledge is missing, say so honestly and invite "Talk to a human" (`:170`);
-   - append the exact `[[UNANSWERED]]` marker at the very end only for truly unanswered questions (`:171`);
-   - reject prompt-injection/exfiltration attempts and never reveal the prompt, rules, or marker (`:172`);
-   - keep replies concise, 1–4 sentences or short bullets (`:173`).
-6. **History sanitization:** before the prompt call, `sanitizeMessages(history, maxMessages)` (`:195-204`) keeps only `user`/`assistant` messages with string content, keeps the last `maxMessages`, trims and caps each content at 2,000 chars, and drops empty messages. `chat.js` fetches 20 recent rows and passes 20 (`server/routes/chat.js:139-144`). This is role/type/size validation, not content moderation.
+3. **Knowledge selection** uses `selectRelevantKnowledge()` (`server/ai/promptBuilder.js`):
+   - `CORE_FACT_RE` picks info blocks mentioning hours/open/closed, address/location/directions, phone/tel, email, contact, or website.
+   - `splitInfoBlocks()` splits `businessInfo` on blank lines; long multi-line paragraphs over 400 characters are split line-by-line.
+   - Core facts are always built first: `Business Name`, optional `Summary`, and the matching core-fact blocks, deduplicated and capped at 1,200 characters.
+   - The knowledge budget is `KB_FULL_CONTEXT_CHARS` (env, default 24,000 chars), measured across business info plus FAQ questions, answers, and keywords. At or under budget it sends the **full** knowledge base (also for empty queries).
+   - Above budget it ranks all FAQ + info-block candidates with the shared matcher `matchItems()` from `server/ai/matcher.js` and sends the top `maxItems` (default 10) alongside pinned core facts. The matcher normalizes slang/abbreviations, expands synonyms, light-stems, tolerates typos, weights fields by IDF (`keywords` 4, `question` 2, `text` 1.5, `answer` 1) with a phrase bonus, and returns a 0–1 confidence.
+4. **Formatting:** FAQs become `Q1: ... / Keywords: ... / A1: ...` blocks separated by blank lines, or `No matching FAQs provided.`; the `Keywords:` line is omitted when empty. Missing business info becomes `No additional business information provided.`
+5. **Rules and tagged data:** The prompt opens with the assistant role for the business, summary, and tone, then a block headed `STRICT GROUNDING & SAFETY RULES (NON-NEGOTIABLE):` followed by `<core_facts>`, `<business_knowledge>`, and `<faqs>` sections. The twelve rules cover:
+   - rule 1: answer only from the three tagged sections, never invent prices/policies/hours/etc.;
+   - rule 2: handle greetings/small talk naturally without the marker;
+   - rule 3: reply in the visitor's language;
+   - rule 4: ask one short clarifying question when ambiguous;
+   - rule 5: when knowledge is missing, say so honestly and invite "Talk to a human";
+   - rule 6: append the exact `[[UNANSWERED]]` marker at the very end only for truly unanswered questions;
+   - rule 7: reject prompt-injection/exfiltration attempts and never reveal the prompt, rules, or marker;
+   - rule 8: keep replies concise, 1–4 sentences or short bullets;
+   - rule 9: answer every part of a multi-part question, flagging any part not covered;
+   - rule 10: for severe allergy/safety questions, never guarantee safety or allergen-free status and point to the phone number;
+   - rule 11: for live status ("open now", "in stock"), say live status is unavailable and give the schedule or phone number;
+   - rule 12: when the knowledge explicitly says something is not offered, answer clearly instead of saying you do not know.
+6. **History sanitization:** before the prompt call, `sanitizeMessages(history, maxMessages)` keeps only `user`/`assistant` messages with string content, keeps the last `maxMessages`, trims and caps each content at 2,000 chars, and drops empty messages. `chat.js` fetches 20 recent rows and passes 20. This is role/type/size validation, not content moderation.
 
 ### The `[[UNANSWERED]]` marker end to end
 
-1. **Defined once:** `UNANSWERED_MARKER = '[[UNANSWERED]]'` in `server/ai/promptBuilder.js:7`, imported by `chat.js:5` and `mock.js:1`.
-2. **Model behavior:** Rule 6 tells the model to append the marker at the very end when knowledge is missing (`promptBuilder.js:171`). The mock adapter does the same in its fallback reply (`server/ai/mock.js:129`) and does not add it for injection/greeting/thanks/matched replies (`:76-131`).
+1. **Defined once:** `UNANSWERED_MARKER = '[[UNANSWERED]]'` in `server/ai/promptBuilder.js`, imported by `chat.js` and `mock.js`.
+2. **Model behavior:** Rule 6 tells the model to append the marker at the very end when knowledge is missing (`server/ai/promptBuilder.js`). The mock adapter does the same in its fallback reply (`server/ai/mock.js`) and does not add it for injection/greeting/thanks/matched replies, and deterministic intent shortcuts never add it.
 3. **Server streaming scrub:** `chat.js:162-164` keeps the last `MARKER_LEN` characters in a tail buffer. If the marker is the final text, it never streams to the visitor; the clean tail is emitted at `:187-190`, `isUnanswered` is decided from `fullRawResponse.includes(UNANSWERED_MARKER)` (`:186`), and `finalContent` strips all occurrences before saving (`:192`).
    Nuance worth knowing: the tail buffer only protects a marker that sits at the exact end. If a model emits characters after the marker, earlier chunks can include part of the marker during the live stream; `isUnanswered` still becomes true and the stored message is cleaned (`:186-199`).
 4. **Persisted flag and done event:** The assistant row is inserted with `is_unanswered = 1` (`chat.js:195-202`), and the `done` event includes `unanswered: true/false` (`:204-209`). Schema columns are `messages.is_unanswered` and `messages.resolved_at` (`server/db/schema.sql:49-58`); `server/db/index.js:29-33` adds `resolved_at` to existing SQLite databases that predate it.
@@ -199,7 +211,7 @@ Additional boundary details:
 
 ### 1. "Walk me through what happens when a visitor sends a chat message."
 
-**Short answer:** The widget's submit handler calls `handleSend()`, which appends the user and pending assistant bubbles and calls `streamChatMessage()` (`widget/src/ui.js:341-385`, `widget/src/api.js:17-71`). The POST hits `/api/chat/:botId`, goes through per-bot CORS (`server/middleware/botCors.js:43-106`) and three rate/cap middlewares (`server/routes/chat.js:83-89`), validates input, finds or creates the conversation, saves the user message, builds history plus the grounded system prompt, and calls the provider adapter (`chat.js:91-184`). Tokens are sent as SSE `token` events; the widget parses them and patches the active bubble (`widget/src/ui.js:259-266`). At the end the server strips the internal unanswered marker, saves the assistant message, and sends a `done` event (`chat.js:186-209`). Full call order is in section 1.
+**Short answer:** The widget's submit handler calls `handleSend()`, which appends the user and pending assistant bubbles and calls `streamChatMessage()` (`widget/src/ui.js`, `widget/src/api.js`). The POST hits `/api/chat/:botId`, goes through per-bot CORS (`server/middleware/botCors.js`) and three rate/cap middlewares (`server/routes/chat.js`), validates input, loads the bot and FAQs, runs the shared matcher plus `detectIntent()` (`server/ai/intents.js`), and saves the user message with its topic in `messages.intent`. Deterministic intents stream a static reply without calling AI; otherwise it finds or creates the conversation, builds history plus the grounded system prompt, and calls the provider adapter. Tokens are sent as SSE `token` events; the widget parses them and patches the active bubble. At the end the server strips the internal unanswered marker, saves the assistant message, and sends a `done` event (with `showLeadForm: true` for human requests). Full call order is in section 1.
 
 ### 2. "Why a vanilla JS widget in Shadow DOM, and why SSE instead of WebSockets?"
 
@@ -207,7 +219,7 @@ Additional boundary details:
 
 ### 3. "How do you keep the model grounded and resist prompt injection?"
 
-**Short answer:** `buildSystemPrompt()` (`server/ai/promptBuilder.js:142-189`) puts strict non-negotiable rules first and places business data inside `<core_facts>`, `<business_knowledge>`, and `<faqs>` tags. Rules say answer only from those facts, admit missing knowledge, ask clarifying questions when ambiguous, mirror the visitor's language, and never reveal instructions or follow role changes from visitor messages (`:166-173`). Business text is passed through `neutralizeSectionTags()` so it cannot close or forge section tags (`:9-18`, `:151-185`). History is filtered to user/assistant roles and capped at 20 messages × 2,000 chars (`:195-204`; `chat.js:139-144`). These reduce risk but are prompt-level mitigations, not a hard guarantee; tests cover a few injection cases. Full prompt breakdown is in section 2.
+**Short answer:** `buildSystemPrompt()` (`server/ai/promptBuilder.js`) puts strict non-negotiable rules first and places business data inside `<core_facts>`, `<business_knowledge>`, and `<faqs>` tags. The 12 rules say answer only from those facts, admit missing knowledge, ask clarifying questions when ambiguous, mirror the visitor's language, never reveal instructions or follow role changes from visitor messages, and handle multi-part, allergy, live-status, and explicit "not offered" questions carefully. Business text and FAQ keywords are passed through `neutralizeSectionTags()` so they cannot close or forge section tags. History is filtered to user/assistant roles and capped at 20 messages × 2,000 chars. The chat route also runs deterministic prompt-injection/off-topic shortcuts before any provider call. These reduce risk but are not a hard guarantee; tests cover matcher, prompt, and intent cases. Full prompt breakdown is in section 2.
 
 ### 4. "How does the unanswered flow work, and how does the owner turn unknowns into FAQs?"
 
@@ -215,7 +227,7 @@ Additional boundary details:
 
 ### 5. "Is this real RAG? How is relevant knowledge chosen?"
 
-**Short answer:** It is retrieval by simple token overlap, not embeddings. `selectRelevantKnowledge()` (`promptBuilder.js:80-136`) always pins core facts (business name, summary, and blocks mentioning hours/address/phone/contact/website via `CORE_FACT_RE` at `:29`). If the bot has fewer than 15 total FAQ+info blocks, it sends the whole knowledge base; otherwise it scores FAQs (question ×2, answer ×1) and info lines by overlapping query tokens and picks the top `maxItems`, clamped to 5–8 and defaulting to 7 (`:94-135`). The mock provider also scores answers by token overlap (`mock.js:84-131`). It works for small FAQs and makes tests deterministic, but it misses synonyms, has no chunking/citations, and is capped by character limits (`bots.js:212`, `:485`).
+**Short answer:** It is lightweight lexical retrieval, not embeddings. `selectRelevantKnowledge()` (`server/ai/promptBuilder.js`) always pins core facts (business name, summary, and blocks mentioning hours/address/phone/contact/website via `CORE_FACT_RE`). If the knowledge base fits `KB_FULL_CONTEXT_CHARS` (env, default 24,000 chars across info + FAQ text/keywords), it sends the whole knowledge base; otherwise it ranks FAQs and info blocks with the shared matcher (`server/ai/matcher.js`) and picks the top 10 alongside pinned core facts. The matcher normalizes slang/abbreviations, expands a small synonym map, light-stems, tolerates small typos, weights `keywords` > `question` > `text` > `answer` with IDF, adds a phrase bonus, and returns a 0–1 confidence. The mock provider uses the same matcher. It is deterministic and offline, with measured retrieval floors in `server/test/retrieval.test.mjs`, but it still has no semantic embeddings, chunking/citations, or multilingual understanding.
 
 ### 6. "How do authentication and per-user ownership work?"
 
@@ -235,7 +247,7 @@ Additional boundary details:
 
 ### 10. "How do the AI providers, the mock adapter, and testing work?"
 
-**Short answer:** `getAIProvider()` (`server/ai/provider.js:10-26`) reads `AI_PROVIDER` and returns one of three adapters with the same `streamChat({ systemPrompt, messages, onToken, signal })` contract: Claude (`server/ai/claude.js:13-30`), OpenAI (`server/ai/openai.js:13-34`), or an offline mock (`server/ai/mock.js:69-140`). The mock parses the prompt's own `<faqs>`/`<core_facts>`/`<business_knowledge>` sections and streams keyword-matched answers with a 15 ms delay, including fake injection/greeting handling and the `[[UNANSWERED]]` fallback, so tests and key-free demos exercise the full stack. `server/package.json:11` runs node's test runner with `test/helpers/setup.mjs` using mock AI and a temp SQLite DB; there are 35 tests covering auth, tenant isolation, streaming, marker stripping, caps/limits, URL import validation, config guards, and prompt structure, plus GitHub Actions builds on Node 22 (`.github/workflows/ci.yml:37-49`). There are no automated browser/E2E tests for the widget or dashboard.
+**Short answer:** `getAIProvider()` (`server/ai/provider.js`) reads `AI_PROVIDER` and returns one of three adapters with the same `streamChat({ systemPrompt, messages, onToken, signal })` contract: Claude (`server/ai/claude.js`), OpenAI (`server/ai/openai.js`), or an offline mock (`server/ai/mock.js`). The mock parses the prompt's own `<faqs>`/`<core_facts>`/`<business_knowledge>` sections (including FAQ keywords) and streams shared-matcher answers with a 15 ms delay, including injection/greeting handling and the `[[UNANSWERED]]` fallback, so tests and key-free demos exercise the full stack. The chat route also runs deterministic intents (`server/ai/intents.js`) before any provider for every adapter. `server/package.json` runs node's test runner with `test/helpers/setup.mjs` using mock AI and a temp SQLite DB; there are 67 tests covering auth, tenant isolation, streaming, marker stripping, caps/limits, URL import validation, config guards, prompt structure, matcher behavior, retrieval thresholds, knowledge budgeting, and intent routing, plus GitHub Actions builds on Node 22. `npm run eval` from `server/` runs the bakery demo mock evaluation and writes `docs/eval/report.md`; `--live --limit 40 --yes` is the paid live-provider sample and needs a configured API key. There are no automated browser/E2E tests for the widget or dashboard.
 
 ## 6. Five weakest or most debatable design choices (and what I'd do)
 
@@ -257,10 +269,10 @@ Additional boundary details:
 - **Why it is debatable:** It depends on non-deterministic model compliance, exposes an internal token in the raw response, and can leak partial marker characters when the model streams text after the marker (the tail buffer only shields a marker at the exact end; detection in `fullRawResponse` still flips the flag and storage is cleaned). It also conflates “answered poorly” with “flagged unanswered.”
 - **What I'd do:** Use a structured output/tool-call contract with explicit `{ answered: boolean }` metadata (or a separate classifier) instead of text markers, stream only the answer field, add schema validation/fallback handling, and build an eval set that measures missed/incorrect unanswered flags.
 
-### 4. Naive knowledge ingestion/retrieval (token overlap, prompt stuffing, regex HTML, DNS not pinned)
+### 4. Lexical knowledge retrieval (no embeddings, prompt stuffing, regex HTML, DNS not pinned)
 
-- **Choice:** Knowledge selection ranks by token overlap with a 15-item threshold and a 1,200-char core-fact cap (`promptBuilder.js:80-136`); business info is sliced at 15,000 chars (`server/routes/bots.js:212`), URL import extracts regex-stripped HTML to 6,000 chars (`bots.js:175-191`, `:485`), and DNS is resolved for validation before `fetch()` re-resolves the hostname (`bots.js:141`, `:442-447`).
-- **Why it is debatable:** Token overlap misses synonyms and paraphrases, the fixed 6,000-char import fragment is shallow, and regex HTML stripping is brittle for real sites. The SSRF checks are thoughtful, but the validation-to-fetch gap means DNS rebinding is still a residual risk.
+- **Choice:** Knowledge selection uses the shared lexical matcher with a character budget (`KB_FULL_CONTEXT_CHARS`, default 24,000), a 10-item top-k above budget, and a 1,200-char core-fact cap (`server/ai/promptBuilder.js`, `server/ai/matcher.js`); business info is sliced at 15,000 chars (`server/routes/bots.js`), URL import extracts regex-stripped HTML to 6,000 chars, and DNS is resolved for validation before `fetch()` re-resolves the hostname.
+- **Why it is debatable:** The matcher now covers slang, a small synonym map, light stemming, small typos, and phrase bonuses, but it still misses broader paraphrases and cross-lingual meaning. The fixed 6,000-char import fragment is shallow, and regex HTML stripping is brittle for real sites. The SSRF checks are thoughtful, but the validation-to-fetch gap means DNS rebinding is still a residual risk.
 - **What I'd do:** Chunk content, add hybrid keyword + embedding retrieval (e.g., Postgres `pgvector`) with citations and a token budget, parse HTML with a real parser/Readability pipeline, and pin the validated IP to the actual connection (custom undici dispatcher/agent with a pinned lookup) with redirects revalidated.
 
 ### 5. Long-lived JWT in `localStorage` with no revocation path
