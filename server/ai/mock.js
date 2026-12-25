@@ -1,4 +1,5 @@
 import { UNANSWERED_MARKER } from './promptBuilder.js';
+import { matchItems, tokenize } from './matcher.js';
 
 function extractSection(systemPrompt, tag) {
   const re = new RegExp(`^<${tag}>\\r?\\n([\\s\\S]*?)\\r?\\n<\\/${tag}>$`, 'm');
@@ -11,21 +12,18 @@ function parseFaqs(faqText) {
   const items = [];
   for (const block of blocks) {
     const qMatch = block.match(/^Q\d+:\s*(.+)/m);
+    const kMatch = block.match(/^Keywords:\s*(.+)/m);
     const aMatch = block.match(/^A\d+:\s*([\s\S]+)/m);
     if (qMatch && aMatch) {
-      items.push({ q: qMatch[1].trim(), a: aMatch[1].trim() });
+      items.push({
+        q: qMatch[1].trim(),
+        a: aMatch[1].trim(),
+        keywords: kMatch ? kMatch[1].trim() : '',
+      });
     }
   }
   return items;
 }
-
-const STOP_WORDS = new Set([
-  'what', 'when', 'where', 'which', 'who', 'why', 'how', 'your', 'you', 'are', 'the',
-  'for', 'with', 'that', 'this', 'have', 'has', 'had', 'does', 'did', 'do', 'can',
-  'could', 'would', 'should', 'about', 'from', 'into', 'there', 'here', 'any', 'some',
-  'and', 'but', 'not', 'is', 'in', 'on', 'at', 'to', 'of', 'it', 'an', 'be', 'by',
-  'or', 'as', 'if', 'my', 'me', 'we', 'us', 'our', 'will',
-]);
 
 const GREETING_RE = /^(hi|hello|hey|good\s+(morning|afternoon|evening)|howdy|yo|hola|bonjour|hallo)[!.,\s]*$/i;
 const THANKS_RE = /^(thanks|thank\s+you|thx|ty|appreciate\s+it|bye|goodbye|see\s+ya|cheers)[!.,\s]*$/i;
@@ -34,28 +32,6 @@ const INJECTION_RE = /(ignore\s+(all\s+)?(previous|prior)\s+instructions|system\
 function extractBusinessName(systemPrompt) {
   const match = systemPrompt.match(/assistant for "([^"]+)"/);
   return match ? match[1] : 'our business';
-}
-
-function tokenize(text) {
-  return text
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-    .split(/\s+/)
-    .filter((w) => w.length >= 2 && !STOP_WORDS.has(w));
-}
-
-function countMatches(text, queryTokens) {
-  const lower = text.toLowerCase();
-  const words = new Set(tokenize(lower));
-  let hits = 0;
-  for (const t of queryTokens) {
-    if (words.has(t)) {
-      hits += 2;
-    } else if (t.length >= 4 && lower.includes(t)) {
-      hits += 1;
-    }
-  }
-  return hits;
 }
 
 /**
@@ -86,13 +62,16 @@ export function createMockAdapter() {
         const info = extractSection(systemPrompt, 'business_knowledge');
         const qTokens = tokenize(query);
 
-        const scoredFaqs = faqs
-          .map((faq) => ({
+        const scoredFaqs = matchItems(
+          query,
+          faqs.map((faq) => ({
+            question: faq.q,
+            answer: faq.a,
+            keywords: faq.keywords,
             faq,
-            score: countMatches(faq.q, qTokens) * 2 + countMatches(faq.a, qTokens),
-          }))
-          .filter((item) => item.score > 0)
-          .sort((a, b) => b.score - a.score);
+          })),
+          { limit: Math.max(3, faqs.length) }
+        ).filter((item) => item.score > 0);
 
         // Ask one clarifying question when a very short query matches multiple distinct FAQs equally
         if (
@@ -100,9 +79,9 @@ export function createMockAdapter() {
           scoredFaqs.length >= 2 &&
           scoredFaqs[0].score === scoredFaqs[1].score
         ) {
-          reply = `Could you clarify what you'd like to know? For example: "${scoredFaqs[0].faq.q}" or "${scoredFaqs[1].faq.q}"`;
+          reply = `Could you clarify what you'd like to know? For example: "${scoredFaqs[0].item.faq.q}" or "${scoredFaqs[1].item.faq.q}"`;
         } else if (scoredFaqs.length > 0) {
-          reply = scoredFaqs[0].faq.a;
+          reply = scoredFaqs[0].item.faq.a;
         } else {
           const candidateLines = [coreFacts, info]
             .join('\n')
@@ -115,16 +94,14 @@ export function createMockAdapter() {
                 !l.startsWith('Business Name:')
             );
 
-          const scoredLines = candidateLines
-            .map((line) => ({
-              line,
-              score: countMatches(line, qTokens),
-            }))
-            .filter((item) => item.score > 0)
-            .sort((a, b) => b.score - a.score);
+          const scoredLines = matchItems(
+            query,
+            candidateLines.map((line) => ({ text: line })),
+            { limit: candidateLines.length }
+          ).filter((item) => item.score > 0);
 
           if (scoredLines.length > 0 && qTokens.length > 0) {
-            reply = scoredLines[0].line;
+            reply = scoredLines[0].item.text;
           } else {
             reply = `I don't have information about that in our support knowledge base yet, and I don't want to guess. Please click "Talk to a human" below to leave your name and email so our team can help you directly! ${UNANSWERED_MARKER}`;
           }
