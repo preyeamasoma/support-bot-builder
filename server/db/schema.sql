@@ -56,6 +56,7 @@ CREATE TABLE IF NOT EXISTS messages (
   conversation_id TEXT NOT NULL,
   role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
   content TEXT NOT NULL,
+  intent TEXT,
   is_unanswered INTEGER NOT NULL DEFAULT 0,
   resolved_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),

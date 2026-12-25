@@ -4,7 +4,7 @@ import { getDb, serializeBot } from '../db/index.js';
 import { getAIProvider } from '../ai/provider.js';
 import { buildSystemPrompt, sanitizeMessages, UNANSWERED_MARKER } from '../ai/promptBuilder.js';
 import { matchItems } from '../ai/matcher.js';
-import { detectIntent } from '../ai/intents.js';
+import { detectIntent, LOW_MATCH_CONFIDENCE } from '../ai/intents.js';
 import { botCorsMiddleware } from '../middleware/botCors.js';
 import { chatBotRateLimiter, chatIpRateLimiter, chatDailyCapLimiter } from '../middleware/rateLimit.js';
 import { scheduleLeadNotifications } from '../notifications/dispatch.js';
@@ -157,8 +157,15 @@ router.post(
       .prepare('SELECT id, question, answer, keywords FROM faqs WHERE bot_id = ? ORDER BY sort_order ASC')
       .all(bot.id);
     const faqMatches = matchItems(userMessage, faqs, { limit: 3 });
-    const matchConfidence = faqMatches[0]?.confidence || 0;
+    const topMatch = faqMatches[0];
+    const matchConfidence = topMatch?.confidence || 0;
     const detectedIntent = detectIntent(userMessage, { matchConfidence });
+    const messageTopic =
+      detectedIntent.intent !== 'faq'
+        ? detectedIntent.intent
+        : topMatch?.item?.id && topMatch.confidence >= LOW_MATCH_CONFIDENCE
+          ? topMatch.item.id
+          : 'faq';
 
     // Find or create visitor conversation session
     let conv = db
@@ -175,12 +182,12 @@ router.post(
       conv = { id: convId };
     }
 
-    // Persist visitor message
+    // Persist visitor message with its detected topic (intent or FAQ id)
     const userMsgId = uuidv4();
     db.prepare(`
-      INSERT INTO messages (id, conversation_id, role, content, is_unanswered)
-      VALUES (?, ?, 'user', ?, 0)
-    `).run(userMsgId, conv.id, userMessage);
+      INSERT INTO messages (id, conversation_id, role, content, intent, is_unanswered)
+      VALUES (?, ?, 'user', ?, ?, 0)
+    `).run(userMsgId, conv.id, userMessage, messageTopic);
 
     db.prepare("UPDATE conversations SET updated_at = datetime('now') WHERE id = ?").run(conv.id);
 
