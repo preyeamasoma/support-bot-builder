@@ -56,7 +56,7 @@ function buildSynonymMaps() {
       const normalized = stripWordPunctuation(entry);
       if (!normalized) continue;
       if (normalized.includes(' ')) {
-        SYNONYM_PHRASES.push([normalized.split(/\s+/), canonicalStem]);
+        SYNONYM_PHRASES.push([normalized.split(/\s+/), canonicalNormalized]);
       } else {
         SYNONYM_TOKEN_MAP.set(stemWord(normalized), canonicalStem);
       }
