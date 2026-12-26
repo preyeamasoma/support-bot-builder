@@ -489,6 +489,63 @@
       background: var(--cream);
     }
 
+    .menu-note {
+      margin: 22px 0 0;
+      padding: 14px 18px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--paper);
+      color: var(--cocoa);
+      font-size: 13.5px;
+    }
+
+    .menu-note strong {
+      color: var(--espresso);
+    }
+
+    .cake-sizes {
+      margin-top: 28px;
+      padding: 24px;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: var(--paper);
+      max-width: 560px;
+    }
+
+    .cake-sizes h3 {
+      font-size: 24px;
+      margin-bottom: 14px;
+    }
+
+    .cake-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+
+    .cake-table th,
+    .cake-table td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .cake-table th {
+      font-size: 10.5px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--cocoa);
+    }
+
+    .cake-table td:last-child,
+    .cake-table th:last-child {
+      text-align: right;
+    }
+
+    .cake-table tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
     .visit-grid {
       display: grid;
       grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
@@ -733,7 +790,7 @@
               <span>Today's bake</span>
               <span class="pill">Fresh from the oven</span>
             </div>
-            <h2>Out of the oven by 7 AM</h2>
+            <h2>Out of the oven by 9 AM</h2>
             <ul class="bake-list">
               <li>
                 <strong>Country sourdough</strong>
@@ -829,6 +886,41 @@
             <span class="tag">Pre-order</span>
           </article>
         </div>
+
+        <p class="menu-note">
+          <strong>At the counter:</strong> drip coffee ($3) and hot tea ($3.50). We do not have an
+          espresso machine.
+        </p>
+
+        <div class="cake-sizes">
+          <h3>Celebration cake sizes</h3>
+          <table class="cake-table">
+            <thead>
+              <tr>
+                <th>Size</th>
+                <th>Serves</th>
+                <th>Starting price</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>6-inch</td>
+                <td>6–8</td>
+                <td>from $52</td>
+              </tr>
+              <tr>
+                <td>8-inch</td>
+                <td>10–14</td>
+                <td>from $68</td>
+              </tr>
+              <tr>
+                <td>10-inch</td>
+                <td>18–24</td>
+                <td>from $98</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
 
@@ -868,6 +960,26 @@
               <li>
                 <strong>Allergens</strong>
                 <span>Our kitchen handles wheat, dairy, eggs, and tree nuts. Vegan focaccia is available daily; gluten-friendly almond cakes are pre-order only.</span>
+              </li>
+              <li>
+                <strong>Payment</strong>
+                <span>We accept all major credit and debit cards, Apple Pay, Google Pay and cash. We don't take personal checks.</span>
+              </li>
+              <li>
+                <strong>Parking</strong>
+                <span>There is free street parking on SE Alder St and nearby streets. We don't have a private lot. There is a bike rack out front.</span>
+              </li>
+              <li>
+                <strong>Seating</strong>
+                <span>A few sidewalk tables are available first come, first served. There is no indoor seating.</span>
+              </li>
+              <li>
+                <strong>Dogs</strong>
+                <span>Leashed dogs are welcome at the sidewalk tables.</span>
+              </li>
+              <li>
+                <strong>Accessibility</strong>
+                <span>We have a step-free entrance and a ground-level counter, and sidewalk tables are available. We don't have a public restroom.</span>
               </li>
             </ul>
           </div>

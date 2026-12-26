@@ -60,6 +60,17 @@ function sanitizeStringArray(val, maxItems = 15, maxLen = 200) {
     .map((item) => item.slice(0, maxLen));
 }
 
+function normalizeFaqKeywords(value) {
+  const raw = Array.isArray(value) ? value.join(', ') : String(value ?? '');
+  const cleaned = raw
+    .split(/[,\r\n]+/)
+    .map((keyword) => keyword.trim())
+    .filter(Boolean)
+    .join(', ')
+    .slice(0, 1000);
+  return cleaned || null;
+}
+
 const QUESTION_STOP_WORDS = new Set([
   'the', 'and', 'for', 'are', 'but', 'not', 'you', 'all', 'can', 'has', 'have',
   'how', 'what', 'when', 'where', 'which', 'who', 'why', 'with', 'that', 'this',
@@ -416,6 +427,7 @@ router.post('/:botId/faqs', (req, res) => {
   if (!question || !answer) {
     return res.status(400).json({ error: 'Both question and answer are required.' });
   }
+  const keywords = normalizeFaqKeywords(req.body?.keywords);
 
   const db = getDb();
   const maxOrderRow = db
@@ -424,9 +436,9 @@ router.post('/:botId/faqs', (req, res) => {
   const faqId = uuidv4();
 
   db.prepare(`
-    INSERT INTO faqs (id, bot_id, question, answer, sort_order)
-    VALUES (?, ?, ?, ?, ?)
-  `).run(faqId, existing.id, question, answer, (maxOrderRow?.max_order ?? -1) + 1);
+    INSERT INTO faqs (id, bot_id, question, answer, keywords, sort_order)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `).run(faqId, existing.id, question, answer, keywords, (maxOrderRow?.max_order ?? -1) + 1);
 
   const faq = db.prepare('SELECT * FROM faqs WHERE id = ?').get(faqId);
   return res.status(201).json({ faq });
@@ -451,12 +463,21 @@ router.patch('/:botId/faqs/:faqId', (req, res) => {
     req.body?.answer !== undefined
       ? String(req.body.answer).trim().slice(0, 2000)
       : faq.answer;
+  const keywords =
+    req.body?.keywords !== undefined
+      ? normalizeFaqKeywords(req.body.keywords)
+      : faq.keywords;
 
   if (!question || !answer) {
     return res.status(400).json({ error: 'Question and answer cannot be empty.' });
   }
 
-  db.prepare('UPDATE faqs SET question = ?, answer = ? WHERE id = ?').run(question, answer, faq.id);
+  db.prepare('UPDATE faqs SET question = ?, answer = ?, keywords = ? WHERE id = ?').run(
+    question,
+    answer,
+    keywords,
+    faq.id
+  );
   const updated = db.prepare('SELECT * FROM faqs WHERE id = ?').get(faq.id);
   return res.json({ faq: updated });
 });
@@ -764,12 +785,48 @@ router.get('/:botId/analytics', (req, res) => {
     });
   }
 
+  const rawTopTopics = db.prepare(`
+    SELECT
+      m.intent AS topic,
+      COUNT(*) AS count,
+      f.question AS faq_question
+    FROM messages m
+    JOIN conversations c ON c.id = m.conversation_id
+    LEFT JOIN faqs f ON f.id = m.intent AND f.bot_id = c.bot_id
+    WHERE c.bot_id = ?
+      AND m.role = 'user'
+      AND m.intent IS NOT NULL
+      AND m.intent != ''
+    GROUP BY m.intent, f.question
+    ORDER BY count DESC, m.intent ASC
+    LIMIT 10
+  `).all(existing.id);
+
+  const topicLabels = {
+    greeting: 'Greeting',
+    thanks_goodbye: 'Thanks / goodbye',
+    human_request: 'Talk to a human',
+    off_topic: 'Off-topic',
+    prompt_injection: 'Prompt injection attempt',
+    abusive: 'Abusive / frustrated',
+    faq: 'FAQ (unmatched)',
+  };
+  const topTopics = rawTopTopics.map((row) => ({
+    topic: row.topic,
+    label:
+      row.faq_question ||
+      topicLabels[row.topic] ||
+      String(row.topic).replace(/_/g, ' ').replace(/^\w/, (letter) => letter.toUpperCase()),
+    count: row.count,
+  }));
+
   return res.json({
     totalConversations: summary.totalConversations || 0,
     totalMessages: summary.totalMessages || 0,
     unansweredCount: summary.unansweredCount || 0,
     leadsCount: summary.leadsCount || 0,
     messagesPerDay,
+    topTopics,
   });
 });
 

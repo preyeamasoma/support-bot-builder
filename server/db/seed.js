@@ -2,9 +2,33 @@ import bcrypt from 'bcryptjs';
 import { v4 as uuidv4 } from 'uuid';
 import { config } from '../config.js';
 import { getDb } from './index.js';
+import { DEMO_INFO_BLOCKS, DEMO_FAQS } from './demoKnowledge.js';
 
 export const DEMO_EMAIL = 'demo@hearthandcrumb.test';
 export const DEMO_BOT_ID = 'hearth-crumb-bakery';
+
+export function getDemoSeedData() {
+  return {
+    bot: {
+      businessName: 'Hearth & Crumb Bakery',
+      description: 'Neighborhood artisan sourdough, laminated pastries, and custom celebration cakes in Portland.',
+      tone: 'friendly',
+      greetingMessage: 'Welcome to Hearth & Crumb! Ask me about today\'s loaves, hours, allergens, or custom cake orders.',
+      brandColor: '#b45309',
+      logoUrl: '',
+      businessInfo: DEMO_INFO_BLOCKS.join('\n\n'),
+      quickReplies: [
+        'What are your opening hours?',
+        'Where are you located?',
+        'What\'s on your menu?',
+        'Do you have any vegan options?',
+        'How do I order a custom cake?',
+        'Do you offer delivery?',
+      ],
+    },
+    faqs: DEMO_FAQS.map((faq) => ({ ...faq })),
+  };
+}
 
 // The demo page is served by the backend itself, so its origin is the public
 // backend origin. Include Render's auto-provided URL as a fallback.
@@ -69,6 +93,8 @@ export function seedDatabase({ forceReset = false } = {}) {
       VALUES (?, ?, ?, ?)
     `).run(userId, DEMO_EMAIL, passwordHash, 'Clara Vance (Owner)');
 
+    const demo = getDemoSeedData();
+
     db.prepare(`
       INSERT INTO bots (
         id, user_id, business_name, description, tone, greeting_message,
@@ -77,58 +103,26 @@ export function seedDatabase({ forceReset = false } = {}) {
     `).run(
       botId,
       userId,
-      'Hearth & Crumb Bakery',
-      'Neighborhood artisan sourdough, laminated pastries, and custom celebration cakes in Portland.',
-      'friendly',
-      'Welcome to Hearth & Crumb! Ask me about today\'s loaves, hours, allergens, or custom cake orders.',
-      '#b45309',
-      '',
-      [
-        'Address: 418 SE Alder St, Portland, OR 97214',
-        'Hours: Tuesday–Friday 7:00 AM – 4:00 PM; Saturday–Sunday 7:30 AM – 3:00 PM; Closed Mondays.',
-        'Phone: (503) 555-0194 | Orders Email: orders@hearthandcrumb.test',
-        'Pricing highlights: Country Sourdough $9, Seeded Rye $10, Butter Croissant $4.75, Cardamom Knot $5.25, 8-inch Custom Celebration Cake starts at $68.',
-        'Allergen policy: All baked goods are made in a kitchen that handles wheat, dairy, eggs, and tree nuts. We offer a vegan olive-oil rosemary focaccia daily, and gluten-friendly almond cakes by pre-order (not celiac-safe).',
-        'Refund & cancellation policy: Custom cake orders require 72 hours notice for a full refund. Day-of pastry issues can be exchanged or refunded at the counter with a receipt.',
-      ].join('\n\n'),
-      JSON.stringify([
-        'What are your opening hours?',
-        'Do you have gluten-free or vegan options?',
-        'How do I order a custom cake?',
-        'Where are you located?',
-      ]),
+      demo.bot.businessName,
+      demo.bot.description,
+      demo.bot.tone,
+      demo.bot.greetingMessage,
+      demo.bot.brandColor,
+      demo.bot.logoUrl,
+      demo.bot.businessInfo,
+      JSON.stringify(demo.bot.quickReplies),
       JSON.stringify(getDemoAllowedDomains())
     );
 
-    const faqs = [
-      {
-        question: 'What are your opening hours?',
-        answer: 'We are open Tuesday through Friday from 7:00 AM to 4:00 PM, and Saturday through Sunday from 7:30 AM to 3:00 PM. We are closed on Mondays for starter maintenance and team rest.',
-      },
-      {
-        question: 'How far in advance do I need to order a custom cake?',
-        answer: 'Custom celebration cakes require at least 5 days advance notice (7 days for tiered cakes). An 8-inch cake starts at $68 and serves 10–14 guests.',
-      },
-      {
-        question: 'Do you offer gluten-free or vegan pastries?',
-        answer: 'We bake a vegan olive-oil rosemary focaccia every day and offer gluten-friendly flourless almond cakes by 72-hour pre-order. However, our bakery handles wheat flour in open air, so items are not suitable for severe celiac allergies.',
-      },
-      {
-        question: 'Can I reserve sourdough loaves ahead of time?',
-        answer: 'Yes! Call (503) 555-0194 before 10:00 AM to hold up to 4 loaves for same-day pickup before 2:30 PM.',
-      },
-      {
-        question: 'Do you deliver or ship?',
-        answer: 'We offer local Portland courier delivery within 6 miles for orders over $45 ($10 flat fee). We do not ship fresh pastries out of state.',
-      },
-    ];
-
     const insertFaq = db.prepare(`
-      INSERT INTO faqs (id, bot_id, question, answer, sort_order)
-      VALUES (?, ?, ?, ?, ?)
+      INSERT INTO faqs (id, bot_id, question, answer, keywords, sort_order)
+      VALUES (?, ?, ?, ?, ?, ?)
     `);
-    faqs.forEach((faq, idx) => {
-      insertFaq.run(uuidv4(), botId, faq.question, faq.answer, idx);
+    demo.faqs.forEach((faq, idx) => {
+      const keywords = Array.isArray(faq.keywords)
+        ? faq.keywords.map((keyword) => String(keyword || '').trim()).filter(Boolean).join(', ')
+        : String(faq.keywords || '').trim();
+      insertFaq.run(uuidv4(), botId, faq.question, faq.answer, keywords || null, idx);
     });
 
     // Seed two realistic sample conversations so Analytics and Conversations aren't empty

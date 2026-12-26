@@ -11,11 +11,13 @@ export default function KnowledgeBaseEditor({
 }) {
   const [newQ, setNewQ] = useState('');
   const [newA, setNewA] = useState('');
+  const [newKeywords, setNewKeywords] = useState('');
   const [addingFaq, setAddingFaq] = useState(false);
 
   const [editingId, setEditingId] = useState(null);
   const [editQ, setEditQ] = useState('');
   const [editA, setEditA] = useState('');
+  const [editKeywords, setEditKeywords] = useState('');
 
   const [importUrl, setImportUrl] = useState('');
   const [importing, setImporting] = useState(false);
@@ -30,11 +32,16 @@ export default function KnowledgeBaseEditor({
     try {
       const data = await apiRequest(`/api/bots/${bot.id}/faqs`, {
         method: 'POST',
-        body: JSON.stringify({ question: newQ.trim(), answer: newA.trim() }),
+        body: JSON.stringify({
+          question: newQ.trim(),
+          answer: newA.trim(),
+          keywords: newKeywords.trim(),
+        }),
       });
       onFaqsChanged([...faqs, data.faq]);
       setNewQ('');
       setNewA('');
+      setNewKeywords('');
     } catch (err) {
       setKbError(err.message);
     } finally {
@@ -47,7 +54,11 @@ export default function KnowledgeBaseEditor({
     try {
       const data = await apiRequest(`/api/bots/${bot.id}/faqs/${faqId}`, {
         method: 'PATCH',
-        body: JSON.stringify({ question: editQ.trim(), answer: editA.trim() }),
+        body: JSON.stringify({
+          question: editQ.trim(),
+          answer: editA.trim(),
+          keywords: editKeywords.trim(),
+        }),
       });
       onFaqsChanged(faqs.map((f) => (f.id === faqId ? data.faq : f)));
       setEditingId(null);
@@ -183,6 +194,22 @@ export default function KnowledgeBaseEditor({
             placeholder="Answer (only facts you want the bot to share)"
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
           />
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Keywords &amp; alternative wordings (optional)
+            </label>
+            <input
+              type="text"
+              maxLength={1000}
+              value={newKeywords}
+              onChange={(e) => setNewKeywords(e.target.value)}
+              placeholder="e.g. delivery, courier, drop off"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+            />
+            <p className="mt-1 text-xs text-slate-500">
+              Comma-separated aliases or phrasings visitors may use for this question. They help the bot find the right answer.
+            </p>
+          </div>
           <button
             type="submit"
             disabled={addingFaq}
@@ -216,6 +243,22 @@ export default function KnowledgeBaseEditor({
                         onChange={(e) => setEditA(e.target.value)}
                         className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
                       />
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Keywords &amp; alternative wordings (optional)
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={1000}
+                          value={editKeywords}
+                          onChange={(e) => setEditKeywords(e.target.value)}
+                          placeholder="e.g. delivery, courier, drop off"
+                          className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                        />
+                        <p className="mt-1 text-xs text-slate-500">
+                          Comma-separated aliases or phrasings visitors may use for this question. They help the bot find the right answer.
+                        </p>
+                      </div>
                       <div className="flex gap-2">
                         <button
                           type="button"
@@ -238,6 +281,9 @@ export default function KnowledgeBaseEditor({
                       <div className="space-y-1">
                         <div className="font-semibold text-sm text-slate-900">{faq.question}</div>
                         <div className="text-sm text-slate-600 whitespace-pre-wrap">{faq.answer}</div>
+                        {faq.keywords && (
+                          <div className="text-xs text-slate-400">Keywords: {faq.keywords}</div>
+                        )}
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         <button
@@ -246,6 +292,7 @@ export default function KnowledgeBaseEditor({
                             setEditingId(faq.id);
                             setEditQ(faq.question);
                             setEditA(faq.answer);
+                            setEditKeywords(faq.keywords || '');
                           }}
                           className="text-xs font-medium text-blue-600 hover:underline"
                         >
