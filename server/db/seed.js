@@ -14,7 +14,7 @@ export function getDemoSeedData() {
       description: 'Neighborhood artisan sourdough, laminated pastries, and custom celebration cakes in Portland.',
       tone: 'friendly',
       greetingMessage: 'Welcome to Hearth & Crumb! Ask me about today\'s loaves, hours, allergens, or custom cake orders.',
-      brandColor: '#b45309',
+      brandColor: '#1e3fd0',
       logoUrl: '',
       businessInfo: DEMO_INFO_BLOCKS.join('\n\n'),
       quickReplies: [

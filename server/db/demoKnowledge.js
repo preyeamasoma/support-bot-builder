@@ -111,13 +111,13 @@ export const DEMO_FAQS = [
   {
     intent: "menu_overview",
     question: "What's on your menu?",
-    answer: "Of course! Our menu: Country Sourdough, Seeded Rye, Butter Croissant, Cardamom Knot, Rosemary Focaccia and Custom Celebration Cakes (pre-order), plus drip coffee and tea at the counter.",
+    answer: "Of course! Our menu: Country Sourdough, Seeded Rye, Butter Croissant, Cardamom Knot, Rosemary Focaccia and Custom Celebration Cakes (pre-order), plus drip coffee and tea at the counter. We also bake Olive & Thyme Sourdough, a Whole-Wheat Honey Loaf, Pain au Chocolat, Almond Croissants, Cinnamon Morning Buns and a rotating Seasonal Fruit Danish, and the counter also has hot cocoa and cold brew.",
     keywords: ["menu","sell","offer","have","items","products","food","what do you make","bakery goods"],
   },
   {
     intent: "price_list",
     question: "How much do your items cost?",
-    answer: "Good question! Country Sourdough $9, Seeded Rye $10, Butter Croissant $4.75, Cardamom Knot $5.25, Rosemary Focaccia $7, and an 8-inch Custom Celebration Cake from $68.",
+    answer: "Good question! Country Sourdough $9, Seeded Rye $10, Butter Croissant $4.75, Cardamom Knot $5.25, Rosemary Focaccia $7, and an 8-inch Custom Celebration Cake from $68. Also: Olive & Thyme Sourdough $10.50, Whole-Wheat Honey Loaf $9.50, Pain au Chocolat $5.25, Almond Croissant $5.75, Cinnamon Morning Bun $4.95, Seasonal Fruit Danish $5.50, hot cocoa $4 and cold brew $4.",
     keywords: ["price","prices","cost","how much","pricing","expensive","cheap","$"],
   },
   {
@@ -171,7 +171,7 @@ export const DEMO_FAQS = [
   {
     intent: "drinks_coffee",
     question: "Do you serve coffee?",
-    answer: "Of course! We serve drip coffee ($3) and hot tea ($3.50) at the counter. We do not have an espresso machine.",
+    answer: "Of course! We serve drip coffee ($3) and hot tea ($3.50) at the counter, plus hot cocoa ($4) and cold brew ($4). We do not have an espresso machine.",
     keywords: ["coffee","tea","drinks","espresso","latte","cappuccino","beverage","hot chocolate"],
   },
   {
@@ -345,7 +345,7 @@ export const DEMO_FAQS = [
   {
     intent: "vegan_options",
     question: "Do you have any vegan options?",
-    answer: "Happy to help! Our rosemary focaccia is baked vegan every day. Country Sourdough is made without dairy or eggs, but everything is baked in a shared kitchen. Croissants, cardamom knots and cakes are not vegan.",
+    answer: "Happy to help! Our rosemary focaccia is baked vegan every day. Country Sourdough and Olive & Thyme Sourdough are made without dairy or eggs, but everything is baked in a shared kitchen. Croissants, cardamom knots, pain au chocolat, almond croissants, morning buns, fruit danishes, hot cocoa and cakes are not vegan, and the Whole-Wheat Honey Loaf contains honey.",
     keywords: ["vegan","plant-based","plant based","no animal","vegetarian"],
   },
   {
@@ -357,19 +357,19 @@ export const DEMO_FAQS = [
   {
     intent: "tree_nut_allergy",
     question: "Do your products contain tree nuts?",
-    answer: "Good question! Our kitchen handles tree nuts, and the almond cake contains almonds. We can't guarantee any item is nut-free. Call (503) 555-0194 with questions.",
+    answer: "Good question! Our kitchen handles tree nuts, and the almond cake and the Almond Croissant contain almonds. We can't guarantee any item is nut-free. Call (503) 555-0194 with questions.",
     keywords: ["nut","nuts","tree nut","almond","walnut","pecan","hazelnut","nut-free"],
   },
   {
     intent: "dairy_free",
     question: "Which of your items are dairy-free?",
-    answer: "Thanks for asking! Butter croissants and Cardamom Knots contain dairy. Country sourdough, Seeded Rye and Rosemary Focaccia are made without dairy, though our kitchen handles dairy.",
+    answer: "Thanks for asking! Butter croissants and Cardamom Knots contain dairy, and so do the Pain au Chocolat, Almond Croissant, Cinnamon Morning Bun, Seasonal Fruit Danish and hot cocoa. Country sourdough, Olive & Thyme Sourdough, the Whole-Wheat Honey Loaf, Seeded Rye and Rosemary Focaccia are made without dairy, though our kitchen handles dairy.",
     keywords: ["dairy","milk","lactose","butter","dairy-free","lactose intolerant"],
   },
   {
     intent: "egg_free",
     question: "Which items are egg-free?",
-    answer: "Sure thing! Cardamom Knots, the almond cake and egg-washed Butter Croissants contain eggs. Country Sourdough, Seeded Rye and Rosemary Focaccia are made without eggs.",
+    answer: "Sure thing! Cardamom Knots, the almond cake and egg-washed Butter Croissants contain eggs, and so do the Pain au Chocolat, Almond Croissant, Cinnamon Morning Bun and Seasonal Fruit Danish. Country Sourdough, Olive & Thyme Sourdough, the Whole-Wheat Honey Loaf, Seeded Rye and Rosemary Focaccia are made without eggs.",
     keywords: ["egg","eggs","egg-free","eggless","egg wash"],
   },
   {
@@ -485,5 +485,59 @@ export const DEMO_FAQS = [
     question: "Am I talking to a real person or a bot?",
     answer: "Good question! I'm the Hearth & Crumb virtual assistant, an AI that answers from the bakery's information. You can click Talk to a human to reach the team.",
     keywords: ["bot","robot","ai","human","real person","chatgpt","are you real","automated"],
+  },
+  {
+    intent: "olive_thyme_info",
+    question: "Tell me about your olive and thyme sourdough.",
+    answer: "Sure thing! Olive & Thyme Sourdough is $10.50: our naturally leavened sourdough folded with briny green olives and fresh thyme. It is made without dairy or eggs and baked daily.",
+    keywords: ["olive","olives","thyme","savory loaf","savoury","olive bread","olive loaf"],
+  },
+  {
+    intent: "honey_loaf_info",
+    question: "What is the whole-wheat honey loaf?",
+    answer: "Happy to help! The Whole-Wheat Honey Loaf is $9.50: a soft, tender whole-wheat loaf sweetened with local honey, great for toast. It is made without dairy or eggs but contains honey, so it is not vegan.",
+    keywords: ["whole wheat","whole-wheat","wholemeal","honey","toast","soft loaf","brown bread","honey loaf"],
+  },
+  {
+    intent: "pain_au_chocolat_info",
+    question: "Do you have pain au chocolat?",
+    answer: "Of course! Pain au Chocolat is $5.25: our laminated croissant dough wrapped around two batons of dark chocolate. It contains wheat, dairy and eggs.",
+    keywords: ["pain au chocolat","chocolate croissant","chocolatine","chocolate pastry","dark chocolate pastry"],
+  },
+  {
+    intent: "almond_croissant_info",
+    question: "Do you make almond croissants?",
+    answer: "Good question! Almond Croissant is $5.75: a butter croissant filled with almond cream and topped with sliced almonds. It contains wheat, dairy, eggs and tree nuts.",
+    keywords: ["almond croissant","almond pastry","frangipane","almond cream","sliced almonds","filled croissant"],
+  },
+  {
+    intent: "morning_bun_info",
+    question: "What is a cinnamon morning bun?",
+    answer: "Thanks for asking! Cinnamon Morning Bun is $4.95: laminated dough rolled with cinnamon sugar and orange zest, baked until caramelized. It contains wheat, dairy and eggs.",
+    keywords: ["cinnamon","morning bun","cinnamon roll","cinnamon bun","sticky bun","orange zest","sweet roll"],
+  },
+  {
+    intent: "fruit_danish_info",
+    question: "What fruit danish do you have?",
+    answer: "Sure thing! The Seasonal Fruit Danish is $5.50: flaky laminated pastry with vanilla custard and fruit that changes with the season. It contains wheat, dairy and eggs. Call (503) 555-0194 to hear which fruit is in this month.",
+    keywords: ["danish","fruit danish","fruit pastry","seasonal fruit","custard","jam pastry","fruit tart"],
+  },
+  {
+    intent: "hot_cocoa_info",
+    question: "Do you sell hot chocolate?",
+    answer: "Happy to help! Hot cocoa is $4 at the counter, made with dark chocolate and whole milk. It contains dairy.",
+    keywords: ["hot cocoa","hot chocolate","cocoa","chocolate drink","kids drink","warm drink"],
+  },
+  {
+    intent: "cold_brew_info",
+    question: "Do you have iced coffee or cold brew?",
+    answer: "Of course! Cold brew is $4, served over ice at the counter. We do not have an espresso machine, so there are no lattes or cappuccinos.",
+    keywords: ["cold brew","iced coffee","iced","over ice","cold coffee","cold drink"],
+  },
+  {
+    intent: "pastry_box_price",
+    question: "How much is a box of pastries?",
+    answer: "Thanks for asking! A pre-order box of 6 assorted pastries is $26. Order by phone at (503) 555-0194 or by email at orders@hearthandcrumb.test with 48 hours' notice.",
+    keywords: ["box","pastry box","box of 6","assorted","half dozen","gift box","box price","assortment"],
   },
 ];

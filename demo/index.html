@@ -3,1016 +3,957 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1E3FD0" />
   <meta
     name="description"
-    content="Hearth & Crumb Bakery — neighborhood sourdough, laminated pastries, and custom celebration cakes in Portland, Oregon."
+    content="Hearth & Crumb Bakery: naturally leavened sourdough, laminated pastries and custom celebration cakes in Portland, Oregon. A fictional bakery built to demo an AI support assistant."
   />
   <title>Hearth &amp; Crumb Bakery — Portland, OR</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231E3FD0'/%3E%3Cellipse cx='32' cy='36' rx='20' ry='15' fill='%23FFD84D'/%3E%3Cpath d='M22 30l8 12M31 28l8 12M40 29l6 9' stroke='%231E3FD0' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap"
+  />
   <style>
     :root {
-      --cream: #f7f1e5;
-      --cream-deep: #eee3cf;
-      --paper: #fffaf0;
-      --espresso: #2b1b12;
-      --cocoa: #5b4032;
-      --amber: #b45309;
-      --amber-dark: #8f3f06;
-      --sage: #52614b;
-      --line: rgba(43, 27, 18, 0.14);
-      --shadow: 0 24px 60px rgba(61, 37, 20, 0.14);
-      --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --paper: #fbfbf8;
+      --ink: #15172b;
+      --ink-soft: #4a4e66;
+      --cobalt: #1e3fd0;
+      --cobalt-deep: #142c9a;
+      --butter: #ffd84d;
+      --butter-soft: #fff1b8;
+      --poppy: #f2552c;
+      --crust: #a8561a;
+      --crust-light: #dd9440;
+      --line: rgba(21, 23, 43, 0.16);
+      --display: "Bricolage Grotesque", "Arial Narrow", system-ui, sans-serif;
+      --text: "Newsreader", Georgia, "Times New Roman", serif;
+      --awning: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='40' viewBox='0 0 80 40'%3E%3Cpath d='M0 0h40v20a20 20 0 0 1-40 0z' fill='%231E3FD0'/%3E%3Cpath d='M40 0h40v20a20 20 0 0 1-40 0z' fill='%23FFD84D'/%3E%3C/svg%3E");
     }
 
-    * {
-      box-sizing: border-box;
-    }
-
-    html {
-      scroll-behavior: smooth;
-    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 84px; }
 
     body {
       margin: 0;
-      background: var(--cream);
-      color: var(--espresso);
-      font-family: var(--sans);
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--text);
+      font-size: 18px;
       line-height: 1.6;
       -webkit-font-smoothing: antialiased;
     }
 
-    a {
-      color: inherit;
-      text-decoration: none;
-    }
+    body.is-locked { overflow: hidden; }
 
-    a:focus-visible,
-    button:focus-visible {
-      outline: 3px solid var(--amber);
+    h1, h2, h3, h4 {
+      font-family: var(--display);
+      margin: 0;
+      line-height: 1.02;
+      letter-spacing: -0.03em;
+    }
+    p { margin: 0; }
+    a { color: inherit; }
+    ul, ol { margin: 0; padding: 0; list-style: none; }
+    button { font: inherit; }
+
+    a:focus-visible, button:focus-visible, summary:focus-visible {
+      outline: 3px solid var(--cobalt);
       outline-offset: 3px;
+      border-radius: 6px;
     }
+    .on-dark a:focus-visible, .on-dark button:focus-visible { outline-color: var(--butter); }
 
-    .wrap {
-      width: min(1120px, calc(100% - 40px));
-      margin: 0 auto;
+    .wrap { width: min(1160px, calc(100% - 48px)); margin: 0 auto; }
+
+    .skip {
+      position: absolute; left: -9999px; top: 8px;
+      background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 8px;
+      font-family: var(--display); font-weight: 600; z-index: 100;
     }
+    .skip:focus { left: 12px; }
 
-    .demo-strip {
-      background: var(--espresso);
-      color: #f5e9d7;
-      font-size: 12px;
-      letter-spacing: 0.04em;
-      text-align: center;
-      padding: 9px 16px;
-    }
+    /* ---------- awning + header ---------- */
+    .awning { height: 40px; background: var(--awning) repeat-x; background-size: 80px 40px; }
 
-    .demo-strip strong {
-      color: #f6c177;
-      font-weight: 700;
-    }
-
-    header {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: rgba(247, 241, 229, 0.9);
-      backdrop-filter: blur(14px);
+    .site-header {
+      position: sticky; top: 0; z-index: 30;
+      background: rgba(251, 251, 248, 0.94);
+      backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--line);
     }
-
-    .nav {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 24px;
-      padding: 16px 0;
-    }
-
+    .nav { display: flex; align-items: center; gap: 28px; min-height: 68px; }
     .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      font-family: var(--serif);
-      font-size: 21px;
-      font-weight: 700;
-      letter-spacing: -0.01em;
+      display: inline-flex; align-items: center; gap: 10px; text-decoration: none;
+      font-family: var(--display); font-weight: 800; font-size: 22px; letter-spacing: -0.04em;
+    }
+    .brand svg { width: 34px; height: 34px; flex: none; }
+    .demo-pill {
+      font-family: var(--display); font-weight: 600; font-size: 12px; letter-spacing: 0;
+      background: var(--poppy); color: var(--ink); padding: 3px 10px; border-radius: 999px;
+      border: 0; cursor: pointer;
+    }
+    .nav-links { display: flex; gap: 26px; margin-left: auto; font-family: var(--display); font-weight: 600; font-size: 15px; }
+    .nav-links a { text-decoration: none; color: var(--ink-soft); padding: 6px 0; border-bottom: 2px solid transparent; }
+    .nav-links a:hover { color: var(--ink); border-bottom-color: var(--butter); }
+    .nav-actions { display: flex; gap: 10px; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+      min-height: 46px; padding: 10px 22px; border-radius: 12px; border: 2px solid var(--ink);
+      font-family: var(--display); font-weight: 600; font-size: 16px; letter-spacing: -0.01em;
+      text-decoration: none; cursor: pointer; background: transparent; color: var(--ink);
+      transition: transform 140ms ease, box-shadow 140ms ease, background 140ms ease;
+    }
+    .btn:hover { transform: translate(-2px, -2px); box-shadow: 4px 4px 0 var(--ink); }
+    .btn:active { transform: none; box-shadow: none; }
+    .btn svg { width: 18px; height: 18px; flex: none; }
+    .btn-primary { background: var(--cobalt); border-color: var(--cobalt); color: #fff; }
+    .btn-primary:hover { box-shadow: 4px 4px 0 var(--ink); border-color: var(--ink); }
+    .btn-butter { background: var(--butter); }
+    .btn-small { min-height: 40px; padding: 6px 16px; font-size: 14.5px; border-radius: 10px; }
+    .on-dark .btn { border-color: var(--butter); color: #fff; }
+    .on-dark .btn-butter { color: var(--ink); }
+    .on-dark .btn:hover { box-shadow: 4px 4px 0 var(--butter); }
+
+    /* ---------- hero ---------- */
+    .hero { padding: 64px 0 88px; position: relative; overflow: hidden; }
+    .hero-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 56px; align-items: center; }
+    .hero h1 { font-weight: 800; font-size: clamp(46px, 7vw, 92px); line-height: 0.94; letter-spacing: -0.045em; }
+    .hero-lede { margin-top: 26px; max-width: 30em; font-size: 20px; color: var(--ink-soft); }
+    .hero-actions { margin-top: 34px; display: flex; flex-wrap: wrap; gap: 14px; }
+    .hero-open { margin-top: 26px; display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 600; font-size: 15px; color: var(--ink-soft); }
+    .hero-open i { width: 10px; height: 10px; border-radius: 50%; background: #1f9d55; box-shadow: 0 0 0 4px rgba(31, 157, 85, 0.18); }
+
+    .hero-art { position: relative; aspect-ratio: 1 / 1; max-width: 560px; justify-self: end; width: 100%; }
+    .hero-art > svg { width: 100%; height: 100%; display: block; }
+    .ticket {
+      position: absolute; left: -10%; bottom: -3%; width: min(300px, 70%);
+      background: #fff; border: 2px solid var(--ink); border-radius: 14px;
+      padding: 18px 20px 16px; transform: rotate(-2.5deg);
+      box-shadow: 8px 8px 0 var(--ink);
+    }
+    .ticket h2 { font-size: 22px; letter-spacing: -0.03em; }
+    .ticket-sub { font-family: var(--display); font-weight: 600; font-size: 13px; color: var(--ink-soft); margin: 2px 0 10px; }
+    .ticket li { display: flex; align-items: baseline; gap: 8px; font-family: var(--display); font-weight: 600; font-size: 15px; padding: 3px 0; }
+    .ticket li .when { color: var(--cobalt); min-width: 66px; }
+    .ticket li .dots { flex: 1; border-bottom: 2px dotted var(--line); transform: translateY(-4px); }
+    .ticket-note { margin-top: 8px; font-size: 14px; line-height: 1.35; color: var(--ink-soft); }
+
+    /* ---------- info band ---------- */
+    .band { background: var(--butter); border-block: 2px solid var(--ink); }
+    .band-grid { display: grid; grid-template-columns: repeat(3, 1fr); }
+    .band-item { padding: 26px 28px; border-left: 2px solid var(--ink); }
+    .band-item:first-child { border-left: 0; padding-left: 0; }
+    .band-item h2 { font-size: 21px; letter-spacing: -0.02em; margin-bottom: 4px; }
+    .band-item p { font-size: 16px; line-height: 1.45; }
+
+    /* ---------- sections ---------- */
+    .section { padding: 96px 0; }
+    .section-head { max-width: 40em; margin-bottom: 40px; }
+    .section-head h2 { font-size: clamp(34px, 5vw, 60px); font-weight: 800; letter-spacing: -0.04em; }
+    .section-head p { margin-top: 14px; color: var(--ink-soft); font-size: 19px; }
+
+    /* menu */
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 40px; }
+    .filter {
+      font-family: var(--display); font-weight: 600; font-size: 15px;
+      border: 2px solid var(--ink); background: transparent; color: var(--ink);
+      border-radius: 999px; padding: 7px 18px; cursor: pointer; min-height: 40px;
+      transition: background 120ms ease;
+    }
+    .filter:hover { background: var(--butter-soft); }
+    .filter[aria-pressed="true"] { background: var(--ink); color: #fff; }
+
+    .menu-group { margin-bottom: 52px; }
+    .menu-group[hidden] { display: none; }
+    .menu-group > header { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; border-bottom: 3px solid var(--ink); padding-bottom: 10px; margin-bottom: 8px; }
+    .menu-group h3 { font-size: 34px; font-weight: 800; }
+    .menu-group header p { color: var(--ink-soft); font-size: 16px; }
+    .dishes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 56px; }
+    .dish { padding: 20px 0 18px; border-bottom: 1px solid var(--line); }
+    .dish-top { display: flex; align-items: baseline; gap: 10px; }
+    .dish h4 { font-size: 23px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.1; }
+    .leader { flex: 1; min-width: 20px; border-bottom: 2px dotted rgba(21, 23, 43, 0.35); transform: translateY(-5px); }
+    .price { font-family: var(--display); font-weight: 800; font-size: 21px; color: var(--cobalt); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .dish p { margin-top: 5px; color: var(--ink-soft); font-size: 17px; line-height: 1.45; max-width: 30em; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+    .chip { font-family: var(--display); font-weight: 600; font-size: 12.5px; line-height: 1; border: 1.5px solid var(--ink-soft); color: var(--ink-soft); border-radius: 999px; padding: 4px 9px; }
+    .chip.is-vegan { background: #d9f2d3; border-color: #2c7a2c; color: #1b5a1b; }
+    .menu-foot { display: grid; gap: 10px; margin-top: 8px; font-size: 16px; color: var(--ink-soft); }
+    .menu-foot strong { color: var(--ink); font-family: var(--display); font-weight: 600; }
+
+    /* cakes */
+    .cakes { background: var(--butter-soft); border-block: 2px solid var(--ink); }
+    .cakes-grid { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 64px; align-items: start; }
+    .steps { margin-top: 30px; display: grid; gap: 18px; counter-reset: step; }
+    .steps li { display: grid; grid-template-columns: 44px 1fr; gap: 16px; counter-increment: step; }
+    .steps li::before {
+      content: counter(step); display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+      background: var(--ink); color: var(--butter); font-family: var(--display); font-weight: 800; font-size: 20px;
+    }
+    .steps strong { display: block; font-family: var(--display); font-weight: 600; font-size: 19px; letter-spacing: -0.015em; }
+    .steps span { color: var(--ink-soft); font-size: 17px; line-height: 1.45; }
+    .cake-panel { background: #fff; border: 2px solid var(--ink); border-radius: 18px; padding: 30px; box-shadow: 8px 8px 0 var(--ink); }
+    .cake-panel h3 { font-size: 26px; margin-bottom: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 17px; }
+    th, td { text-align: left; padding: 11px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { font-family: var(--display); font-weight: 600; font-size: 14px; color: var(--ink-soft); }
+    td:last-child, th:last-child { text-align: right; white-space: nowrap; font-family: var(--display); font-weight: 800; color: var(--cobalt); }
+    tbody tr:last-child td { border-bottom: 0; }
+    td small { display: block; color: var(--ink-soft); font-size: 14.5px; line-height: 1.35; }
+    .cake-details { margin-top: 22px; display: grid; gap: 12px; font-size: 16.5px; line-height: 1.45; }
+    .cake-details dt { font-family: var(--display); font-weight: 600; float: left; margin-right: 8px; }
+    .cake-details dd { margin: 0; color: var(--ink-soft); }
+    .cake-cta { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 12px; }
+
+    /* story */
+    .story { background: var(--cobalt); color: #fff; }
+    .story-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; align-items: start; }
+    .story h2 { font-size: clamp(36px, 5.2vw, 68px); font-weight: 800; letter-spacing: -0.045em; }
+    .story-copy { display: grid; gap: 18px; font-size: 20px; color: #e8ecff; }
+    .story-facts { margin-top: 10px; display: grid; gap: 0; border-top: 2px solid var(--butter); }
+    .story-facts li { padding: 14px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.28); font-size: 17px; }
+    .story-facts strong { font-family: var(--display); font-weight: 600; color: var(--butter); display: block; font-size: 17px; }
+
+    /* visit */
+    .visit-grid { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 64px; }
+    .hours { width: 100%; }
+    .hours th { color: var(--ink); font-size: 17px; }
+    .hours td:last-child, .hours th:last-child { font-family: var(--text); font-weight: 400; color: var(--ink); text-align: right; }
+    .hours th { text-align: left; font-weight: 600; }
+    .hours-note { margin-top: 14px; font-size: 16px; color: var(--ink-soft); }
+    .contact { margin-top: 32px; display: grid; gap: 4px; font-size: 19px; }
+    .contact a { color: var(--cobalt); font-weight: 500; text-underline-offset: 4px; }
+    .goodtoknow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 36px; }
+    .goodtoknow li { padding: 16px 0; border-bottom: 1px solid var(--line); font-size: 17px; line-height: 1.45; color: var(--ink-soft); }
+    .goodtoknow strong { display: block; font-family: var(--display); font-weight: 600; color: var(--ink); font-size: 18px; }
+
+    /* faq + assistant */
+    .faq-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 64px; align-items: start; }
+    details { border-bottom: 1px solid var(--line); }
+    details:first-of-type { border-top: 2px solid var(--ink); }
+    summary {
+      list-style: none; cursor: pointer; padding: 20px 40px 20px 0; position: relative;
+      font-family: var(--display); font-weight: 600; font-size: 21px; letter-spacing: -0.02em; line-height: 1.2;
+    }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: "+"; position: absolute; right: 4px; top: 14px; font-size: 30px; font-weight: 500; color: var(--cobalt); transition: transform 180ms ease; }
+    details[open] summary::after { transform: rotate(45deg); }
+    details p { padding: 0 40px 22px 0; color: var(--ink-soft); font-size: 18px; max-width: 34em; }
+
+    .assistant { background: var(--ink); color: #fff; border-radius: 20px; padding: 34px; position: sticky; top: 100px; box-shadow: 8px 8px 0 var(--butter); }
+    .assistant h3 { font-size: 32px; font-weight: 800; }
+    .assistant > p { margin-top: 12px; color: #d4d7ea; font-size: 18px; }
+    .ask-list { margin: 22px 0 24px; display: grid; gap: 10px; }
+    .ask {
+      width: 100%; text-align: left; cursor: pointer; background: transparent; color: #fff;
+      border: 1.5px solid rgba(255, 255, 255, 0.4); border-radius: 12px; padding: 12px 16px;
+      font-family: var(--display); font-weight: 500; font-size: 16px; line-height: 1.3;
+      transition: background 120ms ease, border-color 120ms ease;
+    }
+    .ask:hover { background: rgba(255, 255, 255, 0.1); border-color: var(--butter); }
+
+    /* footer */
+    .site-footer { background: var(--ink); color: #d4d7ea; padding: 64px 0 36px; font-size: 16px; }
+    .footer-grid { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 48px; }
+    .site-footer .brand { color: #fff; }
+    .site-footer h2 { font-size: 17px; color: #fff; margin-bottom: 10px; letter-spacing: -0.01em; }
+    .site-footer p { line-height: 1.5; }
+    .site-footer a { text-underline-offset: 3px; }
+    .footer-note { margin-top: 44px; padding-top: 22px; border-top: 1px solid rgba(255, 255, 255, 0.2); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px; font-size: 14.5px; }
+    .linkish { background: none; border: 0; padding: 0; color: var(--butter); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font: inherit; }
+
+    /* ---------- demo welcome popup ---------- */
+    .demo-overlay {
+      position: fixed; inset: 0; z-index: 2147483000;
+      display: grid; place-items: center; padding: 16px;
+      background: rgba(21, 23, 43, 0.62); backdrop-filter: blur(3px);
+      opacity: 0; transition: opacity 220ms ease;
+    }
+    .demo-overlay[hidden] { display: none; }
+    .demo-overlay.is-in { opacity: 1; }
+    .demo-dialog {
+      position: relative; width: min(560px, 100%); max-height: calc(100dvh - 32px); overflow: auto;
+      background: var(--paper); border: 2px solid var(--ink); border-radius: 22px;
+      box-shadow: 10px 10px 0 var(--ink);
+      transform: translateY(18px) scale(0.97); transition: transform 280ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+    }
+    .demo-overlay.is-in .demo-dialog { transform: none; }
+    .demo-dialog .awning { height: 24px; background-size: 48px 24px; border-radius: 20px 20px 0 0; }
+    .demo-body { padding: 26px 32px 30px; }
+    .demo-tag { display: inline-block; font-family: var(--display); font-weight: 600; font-size: 14px; background: var(--poppy); color: var(--ink); border-radius: 999px; padding: 4px 12px; margin-bottom: 14px; }
+    .demo-dialog h2 { font-size: clamp(30px, 5vw, 40px); font-weight: 800; letter-spacing: -0.04em; line-height: 1; }
+    .demo-lede { margin-top: 14px; font-size: 18px; color: var(--ink-soft); line-height: 1.5; }
+    .demo-try { margin-top: 22px; }
+    .demo-try h3 { font-size: 17px; letter-spacing: -0.01em; margin-bottom: 10px; }
+    .demo-try ul { display: grid; gap: 8px; }
+    .demo-chip {
+      width: 100%; text-align: left; cursor: pointer; background: #fff; color: var(--ink);
+      border: 2px solid var(--ink); border-radius: 12px; padding: 10px 14px;
+      font-family: var(--display); font-weight: 500; font-size: 16px; line-height: 1.3;
+      transition: background 120ms ease, transform 120ms ease;
+    }
+    .demo-chip:hover { background: var(--butter-soft); transform: translateX(3px); }
+    .demo-actions { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .demo-fine { margin-top: 18px; font-size: 14.5px; color: var(--ink-soft); line-height: 1.4; }
+    .demo-close {
+      position: absolute; top: 34px; right: 14px; width: 36px; height: 36px; border-radius: 50%;
+      border: 2px solid var(--ink); background: #fff; font-size: 22px; line-height: 1; cursor: pointer; z-index: 2;
+    }
+
+    /* nudge that points at the chat launcher */
+    .chat-nudge {
+      position: fixed; right: 20px; bottom: 94px; z-index: 2147483001;
+      max-width: 230px; background: var(--butter); color: var(--ink);
+      border: 2px solid var(--ink); border-radius: 14px; padding: 10px 14px;
+      font-family: var(--display); font-weight: 600; font-size: 15px; line-height: 1.25;
+      box-shadow: 4px 4px 0 var(--ink);
+      opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity 240ms ease, transform 240ms ease;
+    }
+    .chat-nudge.is-on { opacity: 1; transform: none; pointer-events: auto; cursor: pointer; }
+    .chat-nudge::after {
+      content: ""; position: absolute; right: 22px; bottom: -9px; width: 14px; height: 14px; background: var(--butter);
+      border-right: 2px solid var(--ink); border-bottom: 2px solid var(--ink); transform: rotate(45deg);
+    }
+    .chat-nudge.is-bouncing { animation: nudge 1.3s ease-in-out infinite; }
+    @keyframes nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+
+    /* ---------- responsive ---------- */
+    @media (max-width: 960px) {
+      .hero-grid, .cakes-grid, .story-grid, .visit-grid, .faq-grid { grid-template-columns: 1fr; gap: 44px; }
+      .hero-art { justify-self: center; max-width: 460px; }
+      .assistant { position: static; }
+      .dishes { grid-template-columns: 1fr; }
+      .nav-links { display: none; }
+      .nav-actions { margin-left: auto; }
+      .footer-grid { grid-template-columns: 1fr 1fr; }
     }
-
-    .brand-mark {
-      width: 42px;
-      height: 42px;
-      border-radius: 50%;
-      display: grid;
-      place-items: center;
-      background: var(--amber);
-      color: #fffaf0;
-      font-family: var(--serif);
-      font-size: 17px;
-      border: 2px solid var(--espresso);
-      box-shadow: 3px 3px 0 var(--espresso);
-    }
-
-    .brand small {
-      display: block;
-      font-family: var(--sans);
-      font-size: 10px;
-      font-weight: 600;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--cocoa);
-      margin-top: 1px;
-    }
-
-    .nav-links {
-      display: flex;
-      align-items: center;
-      gap: 26px;
-      font-size: 14px;
-      font-weight: 600;
-      color: var(--cocoa);
-    }
-
-    .nav-links a:hover {
-      color: var(--amber-dark);
-    }
-
-    .button {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      min-height: 44px;
-      padding: 11px 20px;
-      border-radius: 999px;
-      border: 1px solid transparent;
-      font-size: 14px;
-      font-weight: 700;
-      transition: transform 160ms ease, background 160ms ease, box-shadow 160ms ease;
-    }
-
-    .button:hover {
-      transform: translateY(-2px);
-    }
-
-    .button-primary {
-      background: var(--amber);
-      color: #fffaf0;
-      box-shadow: 0 10px 24px rgba(180, 83, 9, 0.28);
-    }
-
-    .button-primary:hover {
-      background: var(--amber-dark);
-    }
-
-    .button-quiet {
-      background: transparent;
-      border-color: var(--espresso);
-      color: var(--espresso);
-    }
-
-    .button-quiet:hover {
-      background: var(--paper);
-    }
-
-    .nav .button {
-      min-height: 38px;
-      padding: 8px 16px;
-      font-size: 13px;
-    }
-
-    .hero {
-      position: relative;
-      overflow: hidden;
-      padding: 76px 0 84px;
-    }
-
-    .hero::before,
-    .hero::after {
-      content: "";
-      position: absolute;
-      border-radius: 50%;
-      pointer-events: none;
-    }
-
-    .hero::before {
-      width: 520px;
-      height: 520px;
-      right: -180px;
-      top: -190px;
-      background: radial-gradient(circle, rgba(180, 83, 9, 0.16), transparent 68%);
-    }
-
-    .hero::after {
-      width: 360px;
-      height: 360px;
-      left: -190px;
-      bottom: -220px;
-      background: radial-gradient(circle, rgba(82, 97, 75, 0.18), transparent 68%);
-    }
-
-    .hero-grid {
-      position: relative;
-      z-index: 1;
-      display: grid;
-      grid-template-columns: minmax(0, 1.08fr) minmax(320px, 0.92fr);
-      align-items: center;
-      gap: 64px;
-    }
-
-    .eyebrow {
-      display: inline-flex;
-      align-items: center;
-      gap: 9px;
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--amber-dark);
-      margin: 0 0 18px;
-    }
-
-    .eyebrow::before {
-      content: "";
-      width: 28px;
-      height: 2px;
-      background: currentColor;
-    }
-
-    h1,
-    h2,
-    h3 {
-      font-family: var(--serif);
-      font-weight: 700;
-      line-height: 1.08;
-      letter-spacing: -0.025em;
-      margin: 0;
-    }
-
-    h1 {
-      font-size: clamp(44px, 6.3vw, 76px);
-    }
-
-    h1 em {
-      color: var(--amber);
-      font-weight: 700;
-    }
-
-    .hero-copy p {
-      max-width: 540px;
-      margin: 24px 0 0;
-      color: var(--cocoa);
-      font-size: 17px;
-    }
-
-    .hero-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      margin-top: 32px;
-    }
-
-    .hero-note {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 18px;
-      margin-top: 30px;
-      padding-top: 22px;
-      border-top: 1px solid var(--line);
-      color: var(--cocoa);
-      font-size: 12.5px;
-      font-weight: 600;
-    }
-
-    .hero-note span {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-    }
-
-    .dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #4d7c0f;
-      box-shadow: 0 0 0 4px rgba(77, 124, 15, 0.14);
-    }
-
-    .today-card {
-      position: relative;
-      background: var(--paper);
-      border: 1px solid var(--line);
-      border-radius: 28px;
-      padding: 30px;
-      box-shadow: var(--shadow);
-      transform: rotate(1.2deg);
-    }
-
-    .today-card::before {
-      content: "";
-      position: absolute;
-      inset: 12px;
-      border: 1px dashed rgba(43, 27, 18, 0.18);
-      border-radius: 20px;
-      pointer-events: none;
-    }
-
-    .card-inner {
-      position: relative;
-      z-index: 1;
-    }
-
-    .card-kicker {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--cocoa);
-    }
-
-    .pill {
-      display: inline-block;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: #ecfdf5;
-      color: #166534;
-      font-size: 10px;
-      letter-spacing: 0.08em;
-    }
-
-    .today-card h2 {
-      font-size: 34px;
-      margin-top: 18px;
-    }
-
-    .bake-list {
-      list-style: none;
-      padding: 0;
-      margin: 22px 0 0;
-    }
-
-    .bake-list li {
-      display: flex;
-      justify-content: space-between;
-      gap: 18px;
-      padding: 13px 0;
-      border-bottom: 1px solid var(--line);
-      font-size: 14px;
-    }
-
-    .bake-list li:last-child {
-      border-bottom: 0;
-    }
-
-    .bake-list strong {
-      font-family: var(--serif);
-      font-size: 16px;
-    }
-
-    .bake-list span {
-      color: var(--cocoa);
-      font-size: 12.5px;
-      text-align: right;
-      white-space: nowrap;
-    }
-
-    .hours-strip {
-      margin-top: 22px;
-      padding: 14px 16px;
-      border-radius: 14px;
-      background: var(--espresso);
-      color: #f8eedf;
-      font-size: 12.5px;
-      line-height: 1.55;
-    }
-
-    .hours-strip strong {
-      display: block;
-      color: #f6c177;
-      font-size: 11px;
-      letter-spacing: 0.13em;
-      text-transform: uppercase;
-      margin-bottom: 3px;
-    }
-
-    section {
-      padding: 84px 0;
-    }
-
-    .section-alt {
-      background: var(--cream-deep);
-      border-top: 1px solid var(--line);
-      border-bottom: 1px solid var(--line);
-    }
-
-    .section-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: end;
-      gap: 32px;
-      margin-bottom: 40px;
-    }
-
-    .section-head h2 {
-      font-size: clamp(34px, 4.5vw, 52px);
-    }
-
-    .section-head p {
-      max-width: 410px;
-      margin: 0;
-      color: var(--cocoa);
-      font-size: 15px;
-    }
-
-    .menu-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 18px;
-    }
-
-    .menu-card {
-      background: var(--paper);
-      border: 1px solid var(--line);
-      border-radius: 20px;
-      padding: 24px;
-      display: flex;
-      flex-direction: column;
-      min-height: 210px;
-      transition: transform 180ms ease, box-shadow 180ms ease;
-    }
-
-    .menu-card:hover {
-      transform: translateY(-4px);
-      box-shadow: 0 16px 34px rgba(61, 37, 20, 0.1);
-    }
-
-    .menu-card-top {
-      display: flex;
-      justify-content: space-between;
-      gap: 16px;
-      align-items: baseline;
-    }
-
-    .menu-card h3 {
-      font-size: 23px;
-      letter-spacing: -0.015em;
-    }
-
-    .price {
-      font-family: var(--serif);
-      font-size: 19px;
-      font-weight: 700;
-      color: var(--amber-dark);
-      white-space: nowrap;
-    }
-
-    .menu-card p {
-      margin: 12px 0 20px;
-      color: var(--cocoa);
-      font-size: 13.5px;
-    }
-
-    .tag {
-      align-self: flex-start;
-      margin-top: auto;
-      padding: 4px 9px;
-      border: 1px solid var(--line);
-      border-radius: 999px;
-      font-size: 10.5px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--cocoa);
-      background: var(--cream);
-    }
-
-    .menu-note {
-      margin: 22px 0 0;
-      padding: 14px 18px;
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      background: var(--paper);
-      color: var(--cocoa);
-      font-size: 13.5px;
-    }
-
-    .menu-note strong {
-      color: var(--espresso);
-    }
-
-    .cake-sizes {
-      margin-top: 28px;
-      padding: 24px;
-      border: 1px solid var(--line);
-      border-radius: 20px;
-      background: var(--paper);
-      max-width: 560px;
-    }
-
-    .cake-sizes h3 {
-      font-size: 24px;
-      margin-bottom: 14px;
-    }
-
-    .cake-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13.5px;
-    }
-
-    .cake-table th,
-    .cake-table td {
-      text-align: left;
-      padding: 10px 12px;
-      border-bottom: 1px solid var(--line);
-    }
-
-    .cake-table th {
-      font-size: 10.5px;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: var(--cocoa);
-    }
-
-    .cake-table td:last-child,
-    .cake-table th:last-child {
-      text-align: right;
-    }
-
-    .cake-table tbody tr:last-child td {
-      border-bottom: 0;
-    }
-
-    .visit-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
-      gap: 28px;
-      align-items: stretch;
-    }
-
-    .visit-card,
-    .order-card {
-      border-radius: 24px;
-      padding: 32px;
-      border: 1px solid var(--line);
-    }
-
-    .visit-card {
-      background: var(--paper);
-    }
-
-    .visit-card h3,
-    .order-card h3 {
-      font-size: 29px;
-      margin-bottom: 16px;
-    }
-
-    .visit-list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: grid;
-      gap: 16px;
-    }
-
-    .visit-list li {
-      display: grid;
-      grid-template-columns: 92px 1fr;
-      gap: 14px;
-      font-size: 14px;
-      color: var(--cocoa);
-      padding-bottom: 16px;
-      border-bottom: 1px solid var(--line);
-    }
-
-    .visit-list li:last-child {
-      border-bottom: 0;
-      padding-bottom: 0;
-    }
-
-    .visit-list strong {
-      color: var(--espresso);
-      font-size: 11px;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      padding-top: 2px;
-    }
-
-    .visit-list a {
-      color: var(--amber-dark);
-      font-weight: 700;
-      text-decoration: underline;
-      text-decoration-color: rgba(143, 63, 6, 0.35);
-      text-underline-offset: 3px;
-    }
-
-    .order-card {
-      background: var(--espresso);
-      color: #f8eedf;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 28px;
-      overflow: hidden;
-      position: relative;
-    }
-
-    .order-card::after {
-      content: "";
-      position: absolute;
-      width: 240px;
-      height: 240px;
-      border-radius: 50%;
-      right: -90px;
-      bottom: -110px;
-      background: radial-gradient(circle, rgba(246, 193, 119, 0.22), transparent 68%);
-    }
-
-    .order-card > * {
-      position: relative;
-      z-index: 1;
-    }
-
-    .order-card .eyebrow {
-      color: #f6c177;
-      margin-bottom: 12px;
-    }
-
-    .order-card p {
-      margin: 14px 0 0;
-      color: #dfcbb4;
-      font-size: 14px;
-    }
-
-    .order-card .button-primary {
-      align-self: flex-start;
-      background: #f6c177;
-      color: var(--espresso);
-      box-shadow: none;
-    }
-
-    .order-card .button-primary:hover {
-      background: #f8d39c;
-    }
-
-    footer {
-      padding: 32px 0 44px;
-      color: var(--cocoa);
-      font-size: 12.5px;
-    }
-
-    .footer-row {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 16px;
-      border-top: 1px solid var(--line);
-      padding-top: 24px;
-    }
-
-    @media (max-width: 900px) {
-      .hero-grid,
-      .visit-grid {
-        grid-template-columns: 1fr;
-      }
-
-      .hero-grid {
-        gap: 42px;
-      }
-
-      .today-card {
-        transform: none;
-        max-width: 520px;
-      }
-
-      .menu-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-
-      .section-head {
-        align-items: start;
-        flex-direction: column;
-        gap: 14px;
-      }
-    }
-
     @media (max-width: 680px) {
-      .wrap {
-        width: min(100% - 28px, 1120px);
-      }
-
-      .nav-links {
-        display: none;
-      }
-
-      .hero {
-        padding: 50px 0 58px;
-      }
-
-      section {
-        padding: 58px 0;
-      }
-
-      .menu-grid {
-        grid-template-columns: 1fr;
-      }
-
-      .visit-card,
-      .order-card,
-      .today-card {
-        padding: 24px;
-      }
+      body { font-size: 17px; }
+      .wrap { width: min(100% - 32px, 1160px); }
+      .section { padding: 68px 0; }
+      .hero { padding: 40px 0 64px; }
+      .band-grid { grid-template-columns: 1fr; }
+      .band-item { border-left: 0; border-top: 2px solid var(--ink); padding: 18px 0; }
+      .band-item:first-child { border-top: 0; }
+      .goodtoknow { grid-template-columns: 1fr; }
+      .footer-grid { grid-template-columns: 1fr; gap: 32px; }
+      .nav { gap: 10px; min-height: 62px; }
+      .brand { font-size: 19px; white-space: nowrap; gap: 8px; }
+      .brand svg { width: 30px; height: 30px; }
+      .nav .btn-order { display: none; }
+      .nav .btn-small { white-space: nowrap; padding: 6px 12px; }
+      .nav .btn-small svg { display: none; }
+      .demo-pill { display: none; }
+      .hero-art { aspect-ratio: auto; max-width: 420px; }
+      .hero-art > svg { height: auto; aspect-ratio: 1 / 1; }
+      .ticket { position: relative; left: auto; bottom: auto; width: auto; margin: -64px 0 0 -6px; transform: rotate(-1.5deg); box-shadow: 5px 5px 0 var(--ink); }
+      .ticket li { font-size: 14.5px; }
+      .demo-overlay { place-items: start center; padding: 12px 12px 112px; }
+      .demo-dialog { max-height: calc(100dvh - 124px); box-shadow: 6px 6px 0 var(--ink); }
+      .demo-body { padding: 18px 20px 22px; }
+      .demo-dialog h2 { font-size: 28px; }
+      .demo-lede { font-size: 16px; margin-top: 10px; }
+      .demo-try { margin-top: 16px; }
+      .demo-chip { padding: 8px 12px; font-size: 15px; }
+      .demo-actions { margin-top: 18px; }
+      .demo-actions .btn { flex: 1 1 100%; }
+      .demo-fine { display: none; }
+      .demo-close { top: 30px; right: 10px; }
+      .chat-nudge { right: 12px; bottom: 84px; }
+      .cake-panel { padding: 22px; box-shadow: 5px 5px 0 var(--ink); }
     }
-
     @media (prefers-reduced-motion: reduce) {
-      html {
-        scroll-behavior: auto;
-      }
-
-      *,
-      *::before,
-      *::after {
-        transition: none !important;
-      }
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition: none !important; animation: none !important; }
     }
   </style>
 </head>
 <body>
-  <div class="demo-strip">
-    <strong>Portfolio demo</strong> · This fictional bakery site embeds a live AI support widget in the corner.
-  </div>
+  <a class="skip" href="#menu">Skip to the menu</a>
+  <div class="awning" aria-hidden="true"></div>
 
-  <header>
+  <header class="site-header">
     <div class="wrap nav">
-      <a class="brand" href="#top" aria-label="Hearth and Crumb Bakery home">
-        <span class="brand-mark" aria-hidden="true">H&amp;C</span>
-        <span>
-          Hearth &amp; Crumb
-          <small>Portland, Oregon</small>
-        </span>
+      <a class="brand" href="#top" aria-label="Hearth and Crumb Bakery, home">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1E3FD0"/><ellipse cx="32" cy="37" rx="21" ry="15" fill="#FFD84D"/><path d="M21 31l8 13M31 29l8 13M41 30l7 10" stroke="#1E3FD0" stroke-width="3.4" stroke-linecap="round"/></svg>
+        Hearth &amp; Crumb
       </a>
+      <button class="demo-pill" type="button" data-open-demo aria-label="About this demo site">Demo site</button>
       <nav class="nav-links" aria-label="Main navigation">
         <a href="#menu">Menu</a>
+        <a href="#cakes">Cakes</a>
         <a href="#visit">Visit</a>
-        <a href="#contact">Contact</a>
+        <a href="#questions">Questions</a>
       </nav>
-      <a class="button button-primary" href="#contact">Order a cake</a>
+      <div class="nav-actions">
+        <button class="btn btn-butter btn-small" type="button" data-ask="">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2Z"/></svg>
+          Ask the assistant
+        </button>
+        <a class="btn btn-primary btn-small btn-order" href="#cakes">Order a cake</a>
+      </div>
     </div>
   </header>
 
   <main id="top">
+    <!-- HERO -->
     <section class="hero" aria-labelledby="hero-title">
       <div class="wrap hero-grid">
-        <div class="hero-copy">
-          <p class="eyebrow">Neighborhood bakery · Est. 2018</p>
-          <h1 id="hero-title">Slow bread. <em>Small-batch</em> joy.</h1>
-          <p>
-            Long-fermented sourdough, buttery laminated pastries, and celebration cakes made
-            by hand in southeast Portland. Stop by while they're warm.
+        <div>
+          <h1 id="hero-title">Baked by hand on SE Alder Street.</h1>
+          <p class="hero-lede">
+            Naturally leavened sourdough, laminated pastries and celebration cakes, made in small
+            batches in Portland, Oregon.
           </p>
           <div class="hero-actions">
-            <a class="button button-primary" href="#menu">Explore the menu</a>
-            <a class="button button-quiet" href="#visit">Hours &amp; location</a>
+            <a class="btn btn-primary" href="#menu">See the menu</a>
+            <a class="btn" href="#cakes">Order a cake</a>
           </div>
-          <div class="hero-note">
-            <span><i class="dot" aria-hidden="true"></i> Open Tuesday–Sunday</span>
-            <span>418 SE Alder St, Portland</span>
-            <span>Questions? Chat with our assistant.</span>
-          </div>
+          <p class="hero-open"><i aria-hidden="true"></i> Open Tuesday to Sunday. Closed Mondays.</p>
         </div>
 
-        <aside class="today-card" aria-label="Today at the bakery">
-          <div class="card-inner">
-            <div class="card-kicker">
-              <span>Today's bake</span>
-              <span class="pill">Fresh from the oven</span>
-            </div>
+        <div class="hero-art">
+          <svg viewBox="0 0 400 400" role="img" aria-label="A scored round sourdough loaf dusted with flour">
+            <defs>
+              <radialGradient id="crustGrad" cx="42%" cy="35%" r="75%">
+                <stop offset="0" stop-color="#e8a24f" />
+                <stop offset="0.6" stop-color="#c26f25" />
+                <stop offset="1" stop-color="#8e4313" />
+              </radialGradient>
+            </defs>
+            <circle cx="200" cy="200" r="190" fill="#ffd84d" stroke="#15172b" stroke-width="4" />
+            <ellipse cx="204" cy="318" rx="128" ry="16" fill="#15172b" opacity="0.16" />
+            <path d="M52 232c0-70 62-122 148-122s148 52 148 122c0 38-60 80-148 80S52 270 52 232Z" fill="url(#crustGrad)" stroke="#15172b" stroke-width="4" />
+            <path d="M118 168c36 8 60 30 74 62M168 140c34 10 58 36 66 78M222 138c30 12 50 34 58 66" fill="none" stroke="#fbe3b4" stroke-width="13" stroke-linecap="round" />
+            <path d="M118 168c36 8 60 30 74 62M168 140c34 10 58 36 66 78M222 138c30 12 50 34 58 66" fill="none" stroke="#c87b2c" stroke-width="4" stroke-linecap="round" opacity="0.55" transform="translate(0 4)" />
+            <g fill="#fff" opacity="0.8">
+              <circle cx="96" cy="214" r="3" /><circle cx="130" cy="262" r="2.5" /><circle cx="250" cy="274" r="3" />
+              <circle cx="302" cy="226" r="3.5" /><circle cx="152" cy="118" r="2.5" /><circle cx="276" cy="150" r="2.5" />
+              <circle cx="210" cy="252" r="2.5" /><circle cx="84" cy="188" r="2" /><circle cx="318" cy="198" r="2" />
+            </g>
+            <path d="M92 76c-6-18 6-30 22-34-2 18-8 28-22 34ZM300 64c10-14 26-14 36-6-12 10-24 14-36 6Z" fill="#1e3fd0" stroke="#15172b" stroke-width="3" stroke-linejoin="round" />
+          </svg>
+          <aside class="ticket" aria-label="Today's bake">
             <h2>Out of the oven by 9 AM</h2>
-            <ul class="bake-list">
-              <li>
-                <strong>Country sourdough</strong>
-                <span>7:00 AM · $9</span>
-              </li>
-              <li>
-                <strong>Butter croissants</strong>
-                <span>7:30 AM · $4.75</span>
-              </li>
-              <li>
-                <strong>Cardamom knots</strong>
-                <span>8:00 AM · $5.25</span>
-              </li>
-              <li>
-                <strong>Seeded rye</strong>
-                <span>9:00 AM · $10</span>
-              </li>
+            <p class="ticket-sub">Today's bake</p>
+            <ul>
+              <li><span class="when">7:00 AM</span> Country sourdough <span class="dots"></span> $9</li>
+              <li><span class="when">7:30 AM</span> Butter croissants <span class="dots"></span> $4.75</li>
+              <li><span class="when">8:00 AM</span> Cardamom knots <span class="dots"></span> $5.25</li>
+              <li><span class="when">9:00 AM</span> Seeded rye <span class="dots"></span> $10</li>
             </ul>
-            <div class="hours-strip">
-              <strong>This week</strong>
-              Tue–Fri 7:00 AM – 4:00 PM · Sat–Sun 7:30 AM – 3:00 PM · Closed Mondays
-            </div>
-          </div>
-        </aside>
+            <p class="ticket-note">On weekends the 7:00 loaves are ready from opening at 7:30 AM.</p>
+          </aside>
+        </div>
       </div>
     </section>
 
-    <section id="menu" class="section-alt" aria-labelledby="menu-title">
+    <!-- INFO BAND -->
+    <div class="band">
+      <div class="wrap band-grid">
+        <div class="band-item">
+          <h2>Open Tuesday to Sunday</h2>
+          <p>Tuesday to Friday 7:00 AM to 4:00 PM. Saturday and Sunday 7:30 AM to 3:00 PM.</p>
+        </div>
+        <div class="band-item">
+          <h2>Local delivery</h2>
+          <p>Within 6 miles for orders over $45. $10 flat fee, arranged directly with us.</p>
+        </div>
+        <div class="band-item">
+          <h2>Cakes need notice</h2>
+          <p>Order at least 5 days ahead, and 7 days for tiered cakes.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- MENU -->
+    <section class="section" id="menu" aria-labelledby="menu-title">
       <div class="wrap">
         <div class="section-head">
-          <div>
-            <p class="eyebrow">From the case</p>
-            <h2 id="menu-title">The daily menu</h2>
+          <h2 id="menu-title">The menu</h2>
+          <p>Everything is baked in-house in small batches. Not sure what you can eat? The assistant in the corner knows the ingredients.</p>
+        </div>
+
+        <div class="filters" role="group" aria-label="Filter the menu">
+          <button class="filter" type="button" data-filter="all" aria-pressed="true">Everything</button>
+          <button class="filter" type="button" data-filter="breads" aria-pressed="false">Breads</button>
+          <button class="filter" type="button" data-filter="pastries" aria-pressed="false">Pastries</button>
+          <button class="filter" type="button" data-filter="cakes" aria-pressed="false">Cakes</button>
+          <button class="filter" type="button" data-filter="drinks" aria-pressed="false">Counter drinks</button>
+        </div>
+
+        <div id="menu-groups">
+          <section class="menu-group" data-group="breads" aria-labelledby="g-breads">
+            <header><h3 id="g-breads">Breads</h3><p>Naturally leavened, baked every day.</p></header>
+            <ul class="dishes">
+              <li class="dish">
+                <div class="dish-top"><h4>Country Sourdough</h4><span class="leader"></span><span class="price">$9</span></div>
+                <p>A 24-hour fermented loaf with a crackling crust and an open, custardy crumb.</p>
+              </li>
+              <li class="dish">
+                <div class="dish-top"><h4>Olive &amp; Thyme Sourdough</h4><span class="leader"></span><span class="price">$10.50</span></div>
+                <p>Our country loaf folded with briny green olives and fresh thyme.</p>
+              </li>
+              <li class="dish">
+                <div class="dish-top"><h4>Seeded Rye</h4><span class="leader"></span><span class="price">$10</span></div>
+                <p>Dense, tangy rye rolled in toasted sunflower, pumpkin and sesame seeds.</p>
+                <ul class="chips"><li class="chip">sesame</li></ul>
+              </li>
+              <li class="dish">
+                <div class="dish-top"><h4>Whole-Wheat Honey Loaf</h4><span class="leader"></span><span class="price">$9.50</span></div>
+                <p>A soft, tender whole-wheat loaf sweetened with local honey. Very good toasted.</p>
+                <ul class="chips"><li class="chip">contains honey</li></ul>
+              </li>
+              <li class="dish">
+                <div class="dish-top"><h4>Rosemary Focaccia</h4><span class="leader"></span><span class="price">$7</span></div>
+                <p>Olive-oil-rich focaccia with flaky salt and rosemary.</p>
+                <ul class="chips"><li class="chip is-vegan">vegan</li></ul>
+              </li>
+            </ul>
+          </section>
+
+          <section class="menu-group" data-group="pastries" aria-labelledby="g-pastries">
+            <header><h3 id="g-pastries">Pastries</h3><p>Out of the oven from 7:30 AM. They go quickly on weekends.</p></header>
+            <ul class="dishes">
+              <li class="dish">
+                <div class="dish-top"><h4>Butter Croissant</h4><span class="leader"></span><span class="price">$4.75</span></div>
+                <p>Twenty-seven shattery layers made with cultured European-style butter.</p>
+                <ul class="chips"><li class="chip">dairy</li><li class="chip">eggs</li></ul>
+              </li>
+              <li class="dish">
+                <div class="dish-top"><h4>Pain au Chocolat</h4><span class="leader"></span><span class="price">$5.25</span></div>
+                <p>Croissant dough wrapped around two batons of dark chocolate.</p>
+                <ul class="chips"><li class="chip">dairy</li><li class="chip">eggs</li></ul>
+              </li>
+              <li class="dish">
+                <div class="dish-top"><h4>Almond Croissant</h4><span class="leader"></span><span class="price">$5.75</span></div>
+                <p>Filled with almond cream and topped with sliced almonds.</p>
+                <ul class="chips"><li class="chip">dairy</li><li class="chip">eggs</li><li class="chip">tree nuts</li></ul>
+              </li>
+              <li class="dish">
+                <div class="dish-top"><h4>Cardamom Knot</h4><span class="leader"></span><span class="price">$5.25</span></div>
+                <p>Soft brioche braided with freshly ground cardamom and pearl sugar.</p>
+                <ul class="chips"><li class="chip">dairy</li><li class="chip">eggs</li></ul>
+              </li>
+              <li class="dish">
+                <div class="dish-top"><h4>Cinnamon Morning Bun</h4><span class="leader"></span><span class="price">$4.95</span></div>
+                <p>Laminated dough rolled with cinnamon sugar and orange zest.</p>
+                <ul class="chips"><li class="chip">dairy</li><li class="chip">eggs</li></ul>
+              </li>
+              <li class="dish">
+                <div class="dish-top"><h4>Seasonal Fruit Danish</h4><span class="leader"></span><span class="price">$5.50</span></div>
+                <p>Flaky pastry, vanilla custard and whatever fruit is best this month.</p>
+                <ul class="chips"><li class="chip">dairy</li><li class="chip">eggs</li></ul>
+              </li>
+              <li class="dish">
+                <div class="dish-top"><h4>Box of 6 assorted pastries</h4><span class="leader"></span><span class="price">$26</span></div>
+                <p>Pre-order by phone or email with 48 hours' notice.</p>
+              </li>
+            </ul>
+          </section>
+
+          <section class="menu-group" data-group="cakes" aria-labelledby="g-cakes">
+            <header><h3 id="g-cakes">Cakes</h3><p>Made to order. <a href="#cakes">How ordering works</a></p></header>
+            <ul class="dishes">
+              <li class="dish">
+                <div class="dish-top"><h4>Custom Celebration Cake</h4><span class="leader"></span><span class="price">from $68</span></div>
+                <p>8-inch, serves 10 to 14. Pick the flavor, filling and a piped message. Order 5 days ahead.</p>
+              </li>
+              <li class="dish">
+                <div class="dish-top"><h4>Two-Tier Cake</h4><span class="leader"></span><span class="price">from $185</span></div>
+                <p>An 8-inch and a 6-inch tier, serves about 16 to 22. Order 7 days ahead.</p>
+              </li>
+              <li class="dish">
+                <div class="dish-top"><h4>Flourless Almond Cake</h4><span class="leader"></span><span class="price">$58</span></div>
+                <p>8-inch and gluten-friendly. Pre-order with 72 hours' notice. Not safe for celiac disease.</p>
+                <ul class="chips"><li class="chip">eggs</li><li class="chip">tree nuts</li></ul>
+              </li>
+            </ul>
+          </section>
+
+          <section class="menu-group" data-group="drinks" aria-labelledby="g-drinks">
+            <header><h3 id="g-drinks">At the counter</h3><p>We don't have an espresso machine.</p></header>
+            <ul class="dishes">
+              <li class="dish">
+                <div class="dish-top"><h4>Drip Coffee</h4><span class="leader"></span><span class="price">$3</span></div>
+              </li>
+              <li class="dish">
+                <div class="dish-top"><h4>Hot Tea</h4><span class="leader"></span><span class="price">$3.50</span></div>
+              </li>
+              <li class="dish">
+                <div class="dish-top"><h4>Hot Cocoa</h4><span class="leader"></span><span class="price">$4</span></div>
+                <p>Dark chocolate and whole milk.</p>
+                <ul class="chips"><li class="chip">dairy</li></ul>
+              </li>
+              <li class="dish">
+                <div class="dish-top"><h4>Cold Brew</h4><span class="leader"></span><span class="price">$4</span></div>
+                <p>Served over ice.</p>
+              </li>
+            </ul>
+          </section>
+        </div>
+
+        <div class="menu-foot">
+          <p><strong>Allergens.</strong> Our kitchen handles wheat, dairy, eggs and tree nuts, so we can't promise any item is free of them. Tags above show what an item contains. For severe allergies, call (503) 555-0194 before ordering.</p>
+          <p><strong>Not on the menu.</strong> We don't make bagels, cookies, muffins, donuts, sandwiches, cupcakes, pies or brownies.</p>
+          <p><strong>Loyalty.</strong> Ask for a paper punch card. Buy 9 loaves of sourdough or rye and the 10th is free.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- CAKES -->
+    <section class="section cakes" id="cakes" aria-labelledby="cakes-title">
+      <div class="wrap cakes-grid">
+        <div>
+          <div class="section-head" style="margin-bottom:0">
+            <h2 id="cakes-title">Cakes for the occasion</h2>
+            <p>Birthdays, anniversaries, a Tuesday that deserves it. Every cake is made to order.</p>
           </div>
-          <p>
-            Everything is baked in-house in small batches. Ask our assistant about allergens,
-            today's loaf, or pre-ordering a cake.
-          </p>
+          <ol class="steps">
+            <li><div><strong>Choose a size and flavors</strong><span>Pick a size from the price list, then a flavor, filling and frosting.</span></div></li>
+            <li><div><strong>Call or email us</strong><span>Tell us the date, size, flavor and message at (503) 555-0194 or orders@hearthandcrumb.test.</span></div></li>
+            <li><div><strong>Confirm with a 50% deposit</strong><span>We confirm the order and take half up front. Cancel with 72 hours' notice for a full refund.</span></div></li>
+            <li><div><strong>Pick it up, or have it delivered</strong><span>Pay the balance at pickup. Local courier delivery is available within 6 miles.</span></div></li>
+          </ol>
+          <div class="cake-cta">
+            <a class="btn btn-primary" href="mailto:orders@hearthandcrumb.test?subject=Cake%20order%20inquiry">Email the bakery</a>
+            <button class="btn" type="button" data-ask="Can I get a custom cake by Saturday?">Ask about a date</button>
+          </div>
         </div>
 
-        <div class="menu-grid">
-          <article class="menu-card">
-            <div class="menu-card-top">
-              <h3>Country Sourdough</h3>
-              <span class="price">$9</span>
-            </div>
-            <p>A 24-hour fermented loaf with a crackling crust and open, custardy crumb.</p>
-            <span class="tag">Daily bake</span>
-          </article>
-
-          <article class="menu-card">
-            <div class="menu-card-top">
-              <h3>Seeded Rye</h3>
-              <span class="price">$10</span>
-            </div>
-            <p>Dense, tangy rye rolled in toasted sunflower, pumpkin, and sesame seeds.</p>
-            <span class="tag">Daily bake</span>
-          </article>
-
-          <article class="menu-card">
-            <div class="menu-card-top">
-              <h3>Butter Croissant</h3>
-              <span class="price">$4.75</span>
-            </div>
-            <p>Twenty-seven shattery layers made with cultured European-style butter.</p>
-            <span class="tag">Morning favorite</span>
-          </article>
-
-          <article class="menu-card">
-            <div class="menu-card-top">
-              <h3>Cardamom Knot</h3>
-              <span class="price">$5.25</span>
-            </div>
-            <p>Soft brioche braided with freshly ground cardamom and pearl sugar.</p>
-            <span class="tag">Weekend treat</span>
-          </article>
-
-          <article class="menu-card">
-            <div class="menu-card-top">
-              <h3>Rosemary Focaccia</h3>
-              <span class="price">$7</span>
-            </div>
-            <p>Olive-oil-rich focaccia with flaky salt and rosemary. Baked vegan every day.</p>
-            <span class="tag">Vegan daily</span>
-          </article>
-
-          <article class="menu-card">
-            <div class="menu-card-top">
-              <h3>Custom Celebration Cake</h3>
-              <span class="price">from $68</span>
-            </div>
-            <p>An 8-inch cake serving 10–14 guests. Pre-order at least five days ahead.</p>
-            <span class="tag">Pre-order</span>
-          </article>
-        </div>
-
-        <p class="menu-note">
-          <strong>At the counter:</strong> drip coffee ($3) and hot tea ($3.50). We do not have an
-          espresso machine.
-        </p>
-
-        <div class="cake-sizes">
-          <h3>Celebration cake sizes</h3>
-          <table class="cake-table">
-            <thead>
-              <tr>
-                <th>Size</th>
-                <th>Serves</th>
-                <th>Starting price</th>
-              </tr>
-            </thead>
+        <div class="cake-panel">
+          <h3>Sizes and prices</h3>
+          <table>
+            <thead><tr><th>Cake</th><th>Serves</th><th>From</th></tr></thead>
             <tbody>
-              <tr>
-                <td>6-inch</td>
-                <td>6–8</td>
-                <td>from $52</td>
-              </tr>
-              <tr>
-                <td>8-inch</td>
-                <td>10–14</td>
-                <td>from $68</td>
-              </tr>
-              <tr>
-                <td>10-inch</td>
-                <td>18–24</td>
-                <td>from $98</td>
-              </tr>
+              <tr><td>6-inch</td><td>6 to 8</td><td>$52</td></tr>
+              <tr><td>8-inch</td><td>10 to 14</td><td>$68</td></tr>
+              <tr><td>10-inch</td><td>18 to 24</td><td>$98</td></tr>
+              <tr><td>Two-tier <small>8-inch and 6-inch. 7 days' notice.</small></td><td>16 to 22</td><td>$185</td></tr>
+              <tr><td>Flourless almond <small>Gluten-friendly. 72 hours' notice.</small></td><td>8-inch</td><td>$58</td></tr>
             </tbody>
           </table>
+          <dl class="cake-details">
+            <div><dt>Flavors:</dt><dd>vanilla bean, dark chocolate, lemon–olive oil, carrot.</dd></div>
+            <div><dt>Fillings:</dt><dd>raspberry jam, salted caramel or lemon curd.</dd></div>
+            <div><dt>Frosting:</dt><dd>Swiss meringue buttercream or cream cheese.</dd></div>
+            <div><dt>Decoration:</dt><dd>a piped buttercream message is free. Fresh edible flowers add $12. We don't make fondant figures or character cakes.</dd></div>
+          </dl>
         </div>
       </div>
     </section>
 
-    <section id="visit" aria-labelledby="visit-title">
-      <div class="wrap">
-        <div class="section-head">
-          <div>
-            <p class="eyebrow">Find us</p>
-            <h2 id="visit-title">Come say hello</h2>
-          </div>
+    <!-- STORY -->
+    <section class="section story on-dark" id="story" aria-labelledby="story-title">
+      <div class="wrap story-grid">
+        <h2 id="story-title">Small batches, since 2018.</h2>
+        <div class="story-copy">
           <p>
-            We're a short walk from the river in inner southeast Portland, with a few sidewalk
-            tables for slow mornings.
+            Hearth &amp; Crumb is a neighborhood bakery in inner southeast Portland. Clara Vance
+            founded it in 2018 and still owns it. Everything is shaped and baked by hand.
           </p>
+          <p>
+            We're closed on Mondays so the team can rest and the sourdough starter, which dates back to
+            2018, can be looked after.
+          </p>
+          <ul class="story-facts">
+            <li><strong>Naturally leavened</strong>Flour, water, salt and our starter. No commercial yeast or additives.</li>
+            <li><strong>Less waste</strong>Compostable paper bags, and unsold bread goes to a local food pantry each Sunday.</li>
+            <li><strong>Bring your own bag</strong>Welcome any day. We'll slice any loaf for free if you ask.</li>
+          </ul>
         </div>
+      </div>
+    </section>
 
-        <div class="visit-grid">
-          <div class="visit-card">
-            <h3>Hearth &amp; Crumb Bakery</h3>
-            <ul class="visit-list">
-              <li>
-                <strong>Address</strong>
-                <span>418 SE Alder St<br />Portland, OR 97214</span>
-              </li>
-              <li>
-                <strong>Hours</strong>
-                <span>Tue–Fri 7:00 AM – 4:00 PM<br />Sat–Sun 7:30 AM – 3:00 PM<br />Closed Mondays</span>
-              </li>
-              <li>
-                <strong>Phone</strong>
-                <span><a href="tel:+15035550194">(503) 555-0194</a></span>
-              </li>
-              <li>
-                <strong>Orders</strong>
-                <span><a href="mailto:orders@hearthandcrumb.test">orders@hearthandcrumb.test</a></span>
-              </li>
-              <li>
-                <strong>Allergens</strong>
-                <span>Our kitchen handles wheat, dairy, eggs, and tree nuts. Vegan focaccia is available daily; gluten-friendly almond cakes are pre-order only.</span>
-              </li>
-              <li>
-                <strong>Payment</strong>
-                <span>We accept all major credit and debit cards, Apple Pay, Google Pay and cash. We don't take personal checks.</span>
-              </li>
-              <li>
-                <strong>Parking</strong>
-                <span>There is free street parking on SE Alder St and nearby streets. We don't have a private lot. There is a bike rack out front.</span>
-              </li>
-              <li>
-                <strong>Seating</strong>
-                <span>A few sidewalk tables are available first come, first served. There is no indoor seating.</span>
-              </li>
-              <li>
-                <strong>Dogs</strong>
-                <span>Leashed dogs are welcome at the sidewalk tables.</span>
-              </li>
-              <li>
-                <strong>Accessibility</strong>
-                <span>We have a step-free entrance and a ground-level counter, and sidewalk tables are available. We don't have a public restroom.</span>
-              </li>
-            </ul>
+    <!-- VISIT -->
+    <section class="section" id="visit" aria-labelledby="visit-title">
+      <div class="wrap visit-grid">
+        <div>
+          <div class="section-head" style="margin-bottom:28px">
+            <h2 id="visit-title">Come say hello</h2>
+            <p>418 SE Alder St, Portland, OR 97214. A short walk from the river.</p>
           </div>
-
-          <div id="contact" class="order-card">
-            <div>
-              <p class="eyebrow">Custom orders</p>
-              <h3>Planning something worth celebrating?</h3>
-              <p>
-                Celebration cakes need at least five days notice (seven for tiered cakes).
-                Local courier delivery is available within six miles for orders over $45.
-              </p>
-              <p>
-                Have a question about sizing, flavors, or pickup? Open the chat bubble in the
-                corner and our support assistant can help — or click “Talk to a human” to leave
-                a note for the bakery team.
-              </p>
-            </div>
-            <a class="button button-primary" href="mailto:orders@hearthandcrumb.test?subject=Cake%20order%20inquiry">
-              Email the bakery
-            </a>
+          <table class="hours">
+            <caption class="sr-only" style="position:absolute;left:-9999px">Opening hours</caption>
+            <tbody>
+              <tr><th scope="row">Tuesday to Friday</th><td>7:00 AM to 4:00 PM</td></tr>
+              <tr><th scope="row">Saturday and Sunday</th><td>7:30 AM to 3:00 PM</td></tr>
+              <tr><th scope="row">Monday</th><td>Closed</td></tr>
+            </tbody>
+          </table>
+          <p class="hours-note">Closed on Thanksgiving, Christmas Day and New Year's Day. We close at noon on Christmas Eve and New Year's Eve.</p>
+          <div class="contact">
+            <a href="tel:+15035550194">(503) 555-0194</a>
+            <a href="mailto:orders@hearthandcrumb.test">orders@hearthandcrumb.test</a>
           </div>
         </div>
+
+        <ul class="goodtoknow">
+          <li><strong>Parking</strong>Free street parking on SE Alder St and nearby streets. There's no private lot, but there is a bike rack out front.</li>
+          <li><strong>Seating</strong>A few sidewalk tables, first come, first served. No indoor seating. Leashed dogs are welcome outside.</li>
+          <li><strong>Accessibility</strong>Step-free entrance and a ground-level counter. We don't have a public restroom.</li>
+          <li><strong>Payment</strong>All major credit and debit cards, Apple Pay, Google Pay and cash. No personal checks.</li>
+          <li><strong>Reserve loaves</strong>Call before 10:00 AM to hold up to 4 loaves for pickup before 2:30 PM the same day.</li>
+          <li><strong>Getting here</strong>Several bus stops are a short walk away. Use your transit app for the best route.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- FAQ + ASSISTANT -->
+    <section class="section" id="questions" aria-labelledby="faq-title" style="padding-top:0">
+      <div class="wrap faq-grid">
+        <div>
+          <div class="section-head" style="margin-bottom:28px">
+            <h2 id="faq-title">Quick answers</h2>
+          </div>
+          <details>
+            <summary>Can I order online?</summary>
+            <p>We take orders by phone at (503) 555-0194 or by email at orders@hearthandcrumb.test. There's no online checkout.</p>
+          </details>
+          <details>
+            <summary>Do you have vegan or gluten-free options?</summary>
+            <p>The rosemary focaccia is baked vegan every day. Gluten-friendly flourless almond cakes are available by pre-order. Our kitchen handles wheat, so nothing is suitable for celiac disease.</p>
+          </details>
+          <details>
+            <summary>Do you deliver?</summary>
+            <p>Yes, by local courier within 6 miles for orders over $45, with a $10 flat fee. Deliveries run Tuesday to Saturday between 10:00 AM and 2:00 PM. Order by 10:00 AM for same-day delivery. We don't ship out of state or use delivery apps.</p>
+          </details>
+          <details>
+            <summary>What's your refund policy?</summary>
+            <p>Custom cakes can be cancelled for a full refund with 72 hours' notice. If something is wrong with a pastry or loaf, bring it to the counter with your receipt the same day for an exchange or refund.</p>
+          </details>
+          <details>
+            <summary>What sells out first?</summary>
+            <p>On weekends, croissants and cardamom knots usually sell out by about 11 AM. Sourdough and rye last into the early afternoon.</p>
+          </details>
+        </div>
+
+        <aside class="assistant on-dark" aria-labelledby="assistant-title">
+          <h3 id="assistant-title">Skip the scrolling. Ask the assistant.</h3>
+          <p>It answers from the bakery's own information, and it can pass your question to the team if it isn't sure.</p>
+          <div class="ask-list">
+            <button class="ask" type="button" data-ask="What time do you close on Sundays?">What time do you close on Sundays?</button>
+            <button class="ask" type="button" data-ask="Is the almond croissant safe for a nut allergy?">Is the almond croissant safe for a nut allergy?</button>
+            <button class="ask" type="button" data-ask="Do you deliver, and what does it cost?">Do you deliver, and what does it cost?</button>
+          </div>
+          <button class="btn btn-butter" type="button" data-ask="">Open the chat</button>
+        </aside>
       </div>
     </section>
   </main>
 
-  <footer>
-    <div class="wrap footer-row">
-      <span>© 2026 Hearth &amp; Crumb Bakery · A fictional bakery for the Support Bot Builder portfolio demo.</span>
-      <span>418 SE Alder St, Portland, OR · (503) 555-0194</span>
+  <footer class="site-footer on-dark">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div>
+          <a class="brand" href="#top"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1E3FD0"/><ellipse cx="32" cy="37" rx="21" ry="15" fill="#FFD84D"/><path d="M21 31l8 13M31 29l8 13M41 30l7 10" stroke="#1E3FD0" stroke-width="3.4" stroke-linecap="round"/></svg>Hearth &amp; Crumb</a>
+          <p style="margin-top:14px;max-width:26em">Sourdough, pastries and celebration cakes, baked by hand in southeast Portland since 2018.</p>
+        </div>
+        <div>
+          <h2>Visit</h2>
+          <p>418 SE Alder St<br />Portland, OR 97214<br />Tuesday to Sunday</p>
+        </div>
+        <div>
+          <h2>Order</h2>
+          <p><a href="tel:+15035550194">(503) 555-0194</a><br /><a href="mailto:orders@hearthandcrumb.test">orders@hearthandcrumb.test</a></p>
+        </div>
+      </div>
+      <div class="footer-note">
+        <span>© 2026 Hearth &amp; Crumb. A fictional bakery made for the Support Bot Builder portfolio demo. Nothing here can be bought.</span>
+        <button class="linkish" type="button" data-open-demo>About this demo</button>
+      </div>
     </div>
   </footer>
+
+  <!-- Demo welcome popup -->
+  <div class="demo-overlay" id="demo-overlay" hidden>
+    <div class="demo-dialog" role="dialog" aria-modal="true" aria-labelledby="demo-title" aria-describedby="demo-desc">
+      <div class="awning" aria-hidden="true"></div>
+      <button class="demo-close" type="button" id="demo-close" aria-label="Close this message">&times;</button>
+      <div class="demo-body">
+        <span class="demo-tag">Demo website</span>
+        <h2 id="demo-title">The bakery is made up. The assistant is real.</h2>
+        <p class="demo-lede" id="demo-desc">
+          Hearth &amp; Crumb is a fictional bakery built to show an AI support assistant answering
+          customer questions from a business's own information. Prices, hours and contact details here are
+          invented, and nothing can be ordered.
+        </p>
+        <div class="demo-try">
+          <h3>Try asking it</h3>
+          <ul>
+            <li><button class="demo-chip" type="button" data-ask="Do you have vegan options?">Do you have vegan options?</button></li>
+            <li><button class="demo-chip" type="button" data-ask="Can I get a custom cake by Saturday?">Can I get a custom cake by Saturday?</button></li>
+            <li><button class="demo-chip" type="button" data-ask="Is the almond croissant safe for a nut allergy?">Is the almond croissant safe for a nut allergy?</button></li>
+          </ul>
+        </div>
+        <div class="demo-actions">
+          <button class="btn btn-primary" type="button" id="demo-chat" data-ask="">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2Z"/></svg>
+            Chat with the assistant
+          </button>
+          <button class="btn" type="button" id="demo-browse">Browse the site first</button>
+        </div>
+        <p class="demo-fine">You'll find the chat button in the bottom-right corner on every page. Ask in your own words, typos included.</p>
+      </div>
+    </div>
+  </div>
+
+  <button class="chat-nudge" id="chat-nudge" type="button" aria-hidden="true" tabindex="-1">The chat assistant lives here</button>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ---------- menu filter ---------- */
+      var filters = document.querySelectorAll('.filter');
+      var groups = document.querySelectorAll('.menu-group');
+      filters.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var key = btn.getAttribute('data-filter');
+          filters.forEach(function (b) { b.setAttribute('aria-pressed', String(b === btn)); });
+          groups.forEach(function (g) { g.hidden = key !== 'all' && g.getAttribute('data-group') !== key; });
+        });
+      });
+
+      /* ---------- chat widget bridge ----------
+         The widget renders in an open shadow root, so the page can open it and
+         send a first message without any change to the widget code. */
+      function widgetRoot() {
+        var host = document.querySelector('.support-bot-widget-host');
+        return host && host.shadowRoot ? host.shadowRoot : null;
+      }
+
+      function openChat(question) {
+        var tries = 0;
+        (function attempt() {
+          var sr = widgetRoot();
+          var launcher = sr && sr.querySelector('.sbb-launcher');
+          if (!launcher) {
+            if (tries++ < 40) setTimeout(attempt, 150);
+            return;
+          }
+          var panel = sr.querySelector('.sbb-panel');
+          if (panel && panel.classList.contains('sbb-hidden')) launcher.click();
+          hideNudge();
+          if (!question) {
+            var field = sr.querySelector('.sbb-form input, .sbb-form textarea');
+            if (field) setTimeout(function () { field.focus(); }, 60);
+            return;
+          }
+          setTimeout(function () {
+            var form = sr.querySelector('.sbb-form');
+            var input = form && form.querySelector('input, textarea');
+            if (!form || !input) return;
+            input.value = question;
+            form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+          }, 350);
+        })();
+      }
+
+      document.addEventListener('click', function (e) {
+        var trigger = e.target.closest && e.target.closest('[data-ask]');
+        if (trigger) {
+          var q = trigger.getAttribute('data-ask');
+          closeDemo(true);
+          openChat(q || '');
+          return;
+        }
+        var path = e.composedPath ? e.composedPath() : [];
+        for (var i = 0; i < path.length; i++) {
+          if (path[i] && path[i].classList && path[i].classList.contains('support-bot-widget-host')) {
+            hideNudge();
+            closeDemo(true);
+            return;
+          }
+        }
+      });
+
+      /* ---------- nudge pointing at the launcher ---------- */
+      var nudge = document.getElementById('chat-nudge');
+      var nudgeTimer = null;
+      function showNudge(text, bounce, ms) {
+        nudge.textContent = text;
+        nudge.classList.add('is-on');
+        nudge.classList.toggle('is-bouncing', !!bounce);
+        nudge.removeAttribute('aria-hidden');
+        nudge.removeAttribute('tabindex');
+        clearTimeout(nudgeTimer);
+        if (ms) nudgeTimer = setTimeout(hideNudge, ms);
+      }
+      function hideNudge() {
+        clearTimeout(nudgeTimer);
+        nudge.classList.remove('is-on', 'is-bouncing');
+        nudge.setAttribute('aria-hidden', 'true');
+        nudge.setAttribute('tabindex', '-1');
+      }
+      nudge.addEventListener('click', function () { openChat(''); });
+
+      /* ---------- demo welcome popup ---------- */
+      var overlay = document.getElementById('demo-overlay');
+      var dialog = overlay.querySelector('.demo-dialog');
+      var lastFocus = null;
+      var seenKey = 'hc_demo_intro_seen';
+
+      function remember() { try { sessionStorage.setItem(seenKey, '1'); } catch (e) {} }
+      function alreadySeen() { try { return sessionStorage.getItem(seenKey) === '1'; } catch (e) { return false; } }
+
+      function focusables() {
+        return Array.prototype.slice.call(
+          dialog.querySelectorAll('button, [href], input, [tabindex]:not([tabindex="-1"])')
+        ).filter(function (el) { return !el.disabled && el.offsetParent !== null; });
+      }
+
+      function openDemo() {
+        lastFocus = document.activeElement;
+        overlay.hidden = false;
+        document.body.classList.add('is-locked');
+        requestAnimationFrame(function () {
+          overlay.classList.add('is-in');
+          var first = document.getElementById('demo-chat');
+          if (first) first.focus();
+        });
+        showNudge('The chat assistant lives here', true);
+      }
+
+      function closeDemo(toChat) {
+        if (overlay.hidden) return;
+        remember();
+        overlay.classList.remove('is-in');
+        document.body.classList.remove('is-locked');
+        setTimeout(function () { overlay.hidden = true; }, 220);
+        if (toChat) {
+          hideNudge();
+        } else {
+          showNudge('Ask me anything about the menu', false, 12000);
+          if (lastFocus && lastFocus.focus) lastFocus.focus();
+        }
+      }
+
+      overlay.addEventListener('mousedown', function (e) { if (e.target === overlay) closeDemo(false); });
+      document.getElementById('demo-close').addEventListener('click', function () { closeDemo(false); });
+      document.getElementById('demo-browse').addEventListener('click', function () { closeDemo(false); });
+      document.querySelectorAll('[data-open-demo]').forEach(function (b) { b.addEventListener('click', openDemo); });
+
+      document.addEventListener('keydown', function (e) {
+        if (overlay.hidden) return;
+        if (e.key === 'Escape') { e.stopPropagation(); closeDemo(false); return; }
+        if (e.key !== 'Tab') return;
+        var items = focusables();
+        if (!items.length) return;
+        var first = items[0], last = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      });
+
+      var force = /[?&]demo-intro=1\b/.test(location.search);
+      if (force || !alreadySeen()) openDemo();
+    })();
+  </script>
 
   <script src="/widget.js" data-bot-id="hearth-crumb-bakery"></script>
 </body>
